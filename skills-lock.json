@@ -1,0 +1,54 @@
+{
+  "skills": {
+    "ai-generated-content-header": {
+      "commit": "e40d62fa586ec5c422d56373db17b5c398831641",
+      "computedHash": "fee82babaf9ac33b681ba9cadc701c1a214b4b8bdd2c15437c5d98fb4bbb4501",
+      "skillPath": "skills/ai-generated-content-header/SKILL.md",
+      "source": "dwjohnston/agent-skills",
+      "sourceType": "github"
+    },
+    "core-philosophy": {
+      "commit": "e40d62fa586ec5c422d56373db17b5c398831641",
+      "computedHash": "a76c42f51037df06e225c20cd59476a72955c47da78eefb906b2ac853e7c61ed",
+      "skillPath": "skills/core-philosophy/SKILL.md",
+      "source": "dwjohnston/agent-skills",
+      "sourceType": "github"
+    },
+    "github-actions-docs-and-changesets": {
+      "commit": "e40d62fa586ec5c422d56373db17b5c398831641",
+      "computedHash": "b54135d81f0a1b3cb127af1279bf8e20ff2be2b85d9747327207da1b44d9e257",
+      "skillPath": "skills/github-actions-docs-and-changesets/SKILL.md",
+      "source": "dwjohnston/agent-skills",
+      "sourceType": "github"
+    },
+    "markdown-general": {
+      "commit": "e40d62fa586ec5c422d56373db17b5c398831641",
+      "computedHash": "dc1d3bbd74b0d4383e96308ad9ada468d5bd067aaf7737c3a7fbb9008f892831",
+      "skillPath": "skills/markdown-general/SKILL.md",
+      "source": "dwjohnston/agent-skills",
+      "sourceType": "github"
+    },
+    "markdown-writing-markdown-blocks": {
+      "commit": "e40d62fa586ec5c422d56373db17b5c398831641",
+      "computedHash": "f24a3abaa75a965cde9c3f38dc3522216f86fad3407f35080d1b8b848d895f7f",
+      "skillPath": "skills/markdown-writing-markdown-blocks/SKILL.md",
+      "source": "dwjohnston/agent-skills",
+      "sourceType": "github"
+    },
+    "markdown-writing-prompts": {
+      "commit": "e40d62fa586ec5c422d56373db17b5c398831641",
+      "computedHash": "6844c4acf875727f53d01434d7eb087c46bc1db0e61996ffcc935359b97e9126",
+      "skillPath": "skills/markdown-writing-prompts/SKILL.md",
+      "source": "dwjohnston/agent-skills",
+      "sourceType": "github"
+    },
+    "ts-write-script": {
+      "commit": "e40d62fa586ec5c422d56373db17b5c398831641",
+      "computedHash": "76c155b40dccacea6d8862d590c2624895d17831ad1aab56daa383ef84975e2d",
+      "skillPath": "skills/ts-write-script/SKILL.md",
+      "source": "dwjohnston/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
