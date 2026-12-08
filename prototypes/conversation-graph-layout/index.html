@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<!--
+ 🤖
+ This file was created with AI
+
+ Harness: Claude Code
+ Model: Claude Opus 5.5
+ Session Id: session_01LCLeLhHW3F9QQLCAZKh3g1
+ Supervising engineer: Claude <noreply@anthropic.com>
+
+ Source: claude.ai artifact "Conversation graph layout prototype"
+ (https://claude.ai/artifact/NoSKWhTJYKNSBzxtKZeQN4), version 1796694164-43e2
+
+ Humans: add your notes here
+
+
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conversation graph layout prototype</title>
+<meta name="claude:search" content="A prototype that draws a branching conversation graph as static HTML and CSS on a 12-column grid, with no JavaScript in the drawing, so it can live inside a markdown preview. Pick a scenario, then change the focus, stage, dead, fold, stay, delete or height of nodes and copy the resulting markup. Like a tree or org-chart layout test bench.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Libre+Caslon+Text:wght@400&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a quiet test bench; labels and controls, no decoration.
+IDEA: a lab bench beside a specimen: controls on the left, the rendered markdown preview on the right.
+PICTURE: the rendered graph itself, large, on its own white panel as it would sit in a markdown preview.
+COLOUR and TYPE: white and ink, deep teal for focus, amber for stage; Libre Caslon title, Inter for everything else.
+LAYOUT: title row, then a two-column bench (controls 300px, preview fills), stacking under 900px.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ecec);--mut:light-dark(#5b6168,#9aa6a8);--rule:light-dark(#d9dcdf,#26333a);--teal:light-dark(#0b5d63,#5cc6c9);--panel:light-dark(#f3f5f5,#121d20)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1400px;margin:0 auto}
+h1{font:400 clamp(30px,4vw,44px)/1.05 "Libre Caslon Text",Georgia,serif;margin:0;text-wrap:balance}
+.lede{color:var(--mut);margin:10px 0 0;max-width:72ch}
+.bench{display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px;align-items:start;padding-top:0}
+@media(max-width:900px){.bench{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:flex;flex-direction:column;gap:14px;position:sticky;top:12px}
+@media(max-width:900px){.ctl{position:static}}
+label{font-size:14px;font-weight:600;display:block;margin-bottom:4px}
+select{width:100%;font:16px Inter,system-ui,sans-serif;padding:8px 10px;min-height:44px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink)}
+.note{font-size:14px;color:var(--mut);margin:0}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{font:600 14px Inter,system-ui,sans-serif;min-height:44px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;padding:6px 10px}
+button:hover{border-color:var(--teal)}
+button.primary{background:var(--teal);border-color:var(--teal);color:var(--bg)}
+button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.msg{font-size:14px;min-height:1.5em;color:var(--teal);margin:0}
+.msg.err{color:light-dark(#b3261e,#f28b82)}
+.seg{display:flex;gap:6px;font-size:14px;align-items:center;flex-wrap:wrap}
+.seg label{font-weight:400;display:inline-flex;gap:6px;align-items:center;margin:0;min-height:32px}
+.frame{border:1px solid var(--rule);border-radius:8px;padding:20px;background:#ffffff}
+.frame.dark{background:#1e1e1e}
+.framehead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.framehead h2{font:600 15px Inter,sans-serif;margin:0}
+details{margin-top:14px;font-size:14px}summary{cursor:pointer;color:var(--mut);min-height:32px}
+pre{overflow-x:auto;background:var(--panel);padding:10px;border-radius:6px;font-size:12px;max-height:280px}
+code{overflow-wrap:anywhere}
+ul.dec{font-size:14px;color:var(--mut);padding-left:18px;margin:6px 0 0}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Conversation graph layout prototype</h1>
+  <p class="lede">Each scenario drawn as plain HTML with inline styles on 12-column grids, the way it would sit in a markdown file in the VS Code preview, where no script runs. The controls on the left stand in for the hook script: they rebuild the static markup after every change.</p>
+</header>
+
+<div class="band bench">
+  <aside class="ctl" aria-label="Controls">
+    <div><label for="scn">Scenario</label><select id="scn"></select><p class="note" id="scnNote"></p></div>
+    <div><label for="tgt">Node or section</label><select id="tgt"></select></div>
+    <div class="btns">
+      <button data-op="focus">Focus</button>
+      <button data-op="stage">Stage / unstage</button>
+      <button data-op="dead">Dead / alive</button>
+      <button data-op="fold">Fold / unfold</button>
+      <button data-op="stay">Stay / release</button>
+      <button data-op="delete">Delete</button>
+      <button data-op="taller">Revise: taller</button>
+      <button data-op="shorter">Revise: shorter</button>
+    </div>
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <div class="btns"><button data-op="reset">Reset scenario</button><button class="primary" id="copy">Copy HTML</button></div>
+    <div class="seg" role="radiogroup" aria-label="Preview background">Preview on
+      <label><input type="radio" name="bgc" value="light" checked> light</label>
+      <label><input type="radio" name="bgc" value="dark"> dark</label>
+    </div>
+    <details><summary>Layout decisions</summary>
+      <ul class="dec">
+        <li>Every node is a 12-column grid: its card on row 1, a stub on row 2, its children on row 3. Each child gets a span sized by the number of visible leaves under it, and is itself a 12-column grid.</li>
+        <li>Siblings align to the top, so a tall sibling never pushes its neighbours down.</li>
+        <li>A parent on the active branch sits over the columns of its active child, so the active branch is one straight teal line.</li>
+        <li>Child order never changes, so the layout does not jump when the focus moves.</li>
+        <li>Dead and folded nodes become one-line stubs that hide what is below them and take less width.</li>
+        <li>The drawing sits on its own white panel, so it reads the same in a light or dark preview.</li>
+        <li>The tree gets a minimum width from its leaf count and scrolls sideways inside the panel instead of squashing.</li>
+      </ul>
+    </details>
+  </aside>
+
+  <main>
+    <div class="framehead"><h2>Rendered markup (no script inside)</h2></div>
+    <div class="frame" id="frame"><div id="out"></div></div>
+    <details><summary>Static markup</summary><pre><code id="src"></code></pre></details>
+  </main>
+</div>
+
+<script>
+{
+// ---------------- scenarios ----------------
+const T5='A-B A-C C-D D-E', T3='A-B A-C C-D D-E D-F D-G';
+const SC=[{id:'1'},{id:'2',s:[{id:'1'},{id:'2'}]},{id:'3'}];
+const S=(id,title,edges,o={})=>Object.assign({id,title,edges},o);
+const GROUPS=[
+ ['1 · Deep active branch',[
+  S('1a','Base case',T5,{focus:'E'}),
+  S('1b','B taller than C',T5,{focus:'E',h:{B:6}}),
+  S('1c','C taller than B',T5,{focus:'E',h:{C:6}}),
+  S('1d','B taller than C, D and E combined',T5,{focus:'E',h:{B:16,C:2,D:2,E:2}}),
+  S('1e','B is dead',T5,{focus:'E',st:{B:'d'}}),
+  S('1f','B is collapsed but alive',T5,{focus:'E',st:{B:'c'}})]],
+ ['2 · Collapsed sibling',[S('2a','C is collapsed',T5,{focus:'B',st:{C:'c'}})]],
+ ['3 · Fan-out at depth',[
+  S('3a','Base case',T3,{focus:'F'}),
+  S('3b','D collapsed and focused',T3,{focus:'D',st:{D:'c'}}),
+  S('3c','B and G are staged',T3,{focus:'F',stg:['B','G']}),
+  S('3d','D has six children','A-B A-C C-D D-E D-F D-G D-H D-I D-J',{focus:'F'})]],
+ ['4 · Stayed node',[
+  S('4a','A leaf is stayed',T5,{focus:'E',stay:'E'}),
+  S('4b','A node with children is stayed',T5,{focus:'D',stay:'D'})]],
+ ['5 · Sub-sections',[
+  S('5a','A node with sections',T5,{focus:'E',secs:{C:SC}}),
+  S('5b','A sibling with sections',T5,{focus:'E',secs:{C:SC,B:[{id:'1'},{id:'2'}]},h:{'B.1':6,'B.2':6}}),
+  S('5c','Revising a section in place',T5,{focus:'C.2',secs:{C:SC}}),
+  S('5d','Stayed on a sub-section',T5,{focus:'C.2.1',stay:'C.2.1',secs:{C:SC}}),
+  S('5e','Deleting sections',T5,{focus:'E',secs:{C:SC},st:{'C.1':'x','C.2.2':'x'}}),
+  S('5f','Deleting a section with sub-sections',T5,{focus:'E',secs:{C:SC},st:{'C.2':'x','C.2.1':'x','C.2.2':'x'}}),
+  S('5g','Dead and collapsed sections',T5,{focus:'E',secs:{C:SC},st:{'C.1':'d','C.2':'c'}}),
+  S('5h','A section on stage',T5,{focus:'E',secs:{C:SC},stg:['C.2.1']}),
+  S('5i','Uneven section heights',T5,{focus:'E',secs:{C:SC},h:{'C.1':8}})]],
+ ['6 · Deleting nodes',[
+  S('6a','Deleting a node mid-chain','A-B A-C C-E C~D',{focus:'E'}),
+  S('6b','Deleting a range','A-B A-E A~C C~D',{focus:'E'})]],
+ ['7 · Hard shapes',[
+  S('7a','Two deep branches','A-B B-F F-G G-H A-C C-D D-E',{focus:'E'}),
+  S('7b','A long chain','A-B A-C C-D D-E E-F F-G G-H H-I I-J J-K K-L L-M',{focus:'M'}),
+  S('7c','A wide fan-out at the root','A-B A-C A-G A-H A-I A-J C-D D-E',{focus:'E'}),
+  S('7c-2','Wide fan-out, three dead','A-B A-C A-G A-H A-I A-J C-D D-E',{focus:'E',st:{B:'d',H:'d',J:'d'}}),
+  S('7d','Many dead siblings','A-B A-C C-D D-E D-F D-G D-H D-I D-J',{focus:'F',st:{E:'d',G:'d',H:'d',I:'d'}}),
+  S('7e','Small branches at many levels','A-B A-C B-D B-E C-F C-G C-H D-I D-J F-K F-L G-M G-N K-O K-P M-Q M-R Q-S Q-T',{focus:'S'})]],
+ ['8 · Changes between turns',[
+  S('8a','The focus jumps to another branch','A-B A-C C-D D-E B-F',{focus:'F',prev:'E'}),
+  S('8b','A revision makes an ancestor taller',T5,{focus:'C',h:{C:10}})]],
+ ['9 · States that meet',[
+  S('9a','A staged node hidden by a collapse',T3,{focus:'D',st:{D:'c'},stg:['G']}),
+  S('9a-2','Focus on a staged node hidden by a fold',T3,{focus:'G',st:{D:'c'},stg:['G']}),
+  S('9b','Collapsing a stayed node',T5,{stay:'D',prev:'D',st:{D:'c'}}),
+  S('9c','A dead end above the focus',T5,{prev:'E',st:{D:'d'}})]]
+];
+const ALL=GROUPS.flatMap(g=>g[1]);
+
+// ---------------- state ----------------
+let st;
+function load(sc){
+  const par={},order=[],ghost=new Set();let root=null;
+  for(const tok of sc.edges.split(' ')){
+    const g=tok.includes('~'),[f,t]=tok.split(g?'~':'-');
+    if(!root)root=f; if(!order.includes(f))order.push(f);
+    par[t]=f;order.push(t);if(g)ghost.add(t);
+  }
+  return {sc,root,par,order,ghost,secs:JSON.parse(JSON.stringify(sc.secs||{})),st:Object.assign({},sc.st),h:Object.assign({},sc.h),
+    stg:[...(sc.stg||[])],stay:sc.stay||null,focus:sc.focus||null,prev:sc.prev||null};
+}
+
+// ---------------- helpers ----------------
+const isSec=id=>id.includes('.');
+const up=(s,id)=>isSec(id)?id.slice(0,id.lastIndexOf('.')):s.par[id];
+const kids=(s,id)=>s.order.filter(n=>s.par[n]===id);
+const folded=(s,id)=>s.st[id]==='c'||s.st[id]==='d';
+function hidden(s,id){for(let x=up(s,id);x;x=up(s,x))if(folded(s,x))return true;return false}
+function pathSet(s){const p=new Set();for(let x=s.focus;x;x=up(s,x))p.add(x);return p}
+function desc(s,id){const out=[];const walk=n=>kids(s,n).forEach(k=>{out.push(k);walk(k)});walk(id);return out}
+function allSecIds(s){const out=[];for(const n in s.secs){const w=(full,arr)=>arr.forEach(c=>{const id=full+'.'+c.id;out.push(id);if(c.s)w(id,c.s)});w(n,s.secs[n])}return out}
+const esc=t=>String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+// ---------------- palette (fixed: the drawing sits on its own white panel) ----------------
+const K={ink:'#14161a',mut:'#5b6168',line:'#9aa3a8',teal:'#0b5d63',tint:'#dcecec',stay:'#9ccfd1',amb:'#a15c00',ambbg:'#f8ecd9',dead:'#eceeef',red:'#b3261e',redbg:'#fdecea',bar:'#d6dadd',white:'#ffffff'};
+const FONT='font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Inter,system-ui,sans-serif;';
+const pill=(t,bg,fg)=>`<span style="display:inline-block;padding:0 6px;border-radius:9px;background:${bg};color:${fg};font-size:11px;font-weight:600;line-height:18px;white-space:nowrap">${t}</span>`;
+const WID=[92,78,86,64,88,72,81,69];
+const bars=(n,off=0)=>Array.from({length:n},(_,i)=>`<div style="height:6px;border-radius:3px;background:${K.bar};margin-top:6px;width:${WID[(i+off)%WID.length]}%"></div>`).join('');
+
+function badges(s,id,P){
+  let b='';
+  if(s.focus===id)b+=pill('* focus',K.teal,K.white);
+  if(s.stay===id)b+=pill('= stayed',K.teal,K.white);
+  if(s.stg.includes(id))b+=pill('◆ staged',K.amb,K.white);
+  if(s.prev===id&&s.focus!==id)b+=pill('was *',K.white,K.teal).replace('background:#ffffff','background:#ffffff;border:1px dashed '+K.teal);
+  return b;
+}
+function hiddenNote(s,id){
+  const d=desc(s,id);const n=d.length;let t=n?`${n} hidden`:'';
+  const onStage=d.filter(x=>s.stg.includes(x));
+  if(onStage.length)t+=(t?' · ':'')+onStage.join(', ')+' on stage';
+  if(s.focus&&d.includes(s.focus))t+=' · focus on stage';
+  if(!s.focus&&s.prev&&d.includes(s.prev))t+=` · focus was on ${s.prev}`;
+  return t;
+}
+
+// ---------------- sections ----------------
+function secBox(s,full,o,P){
+  const k=s.st[full]||'',f=s.focus===full,on=P.has(full),stg=s.stg.includes(full),stay=s.stay===full;
+  const head=`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-weight:600;font-size:12px">`;
+  if(k==='x')return `<div style="margin-top:6px;border:1px dashed ${K.red};border-radius:4px;padding:3px 8px;color:${K.red};background:${K.redbg};font-size:12px">− ${full} · deleted</div>`;
+  if(k==='d')return `<div style="margin-top:6px;border:1px dashed ${K.line};border-radius:4px;padding:3px 8px;color:${K.mut};background:${K.dead};font-size:12px">✕ ${full} · dead end</div>`;
+  const border=f||stay?`3px solid ${K.teal}`:stg?`2px solid ${K.amb}`:on?`1.5px solid ${K.teal}`:`1px solid ${K.line}`;
+  const bg=stay?K.stay:f?K.tint:stg?K.ambbg:K.white;
+  if(k==='c'){const n=allSecIds(s).filter(x=>x.startsWith(full+'.')).length;
+    return `<div style="margin-top:6px;border:${border};border-style:${f?'solid':'dashed'};border-radius:4px;padding:3px 8px;background:${bg};font-size:12px">${head}<span>▸ ${full}</span>${badges(s,full,P)}<span style="font-weight:400;color:${K.mut}">${n} hidden</span></div></div>`}
+  const inner=(o.s||[]).map(c=>secBox(s,full+'.'+c.id,c,P)).join('');
+  return `<div style="margin-top:6px;border:${border};border-radius:4px;padding:4px 8px 6px;background:${bg}">${head}<span>${full}</span>${badges(s,full,P)}</div>${inner||bars(s.h[full]||1,full.length)}</div>`;
+}
+
+// ---------------- cards ----------------
+function card(s,id,P){
+  const k=s.st[id]||'',f=s.focus===id,on=P.has(id),stg=s.stg.includes(id),stay=s.stay===id,prev=s.prev===id&&!f;
+  const base=`box-sizing:border-box;width:100%;margin:0 auto;border-radius:6px;color:${K.ink};${FONT}font-size:13px;line-height:1.35;`;
+  const head=`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-weight:600">`;
+  if(s.ghost.has(id))return `<div style="${base}max-width:170px;border:1.5px dashed ${K.red};background:${K.redbg};color:${K.red};padding:3px 8px">− ${id} · deleted</div>`;
+  if(stg)return `<div style="${base}max-width:200px;border:2px dashed ${K.amb};background:${K.ambbg};padding:3px 8px">${head}<span>⤓ ${id}</span>${f?pill('* focus',K.teal,K.white):''}<span style="font-weight:400;color:${K.mut}">on stage, below</span></div></div>`;
+  if(k==='d')return `<div style="${base}max-width:180px;border:1.5px dashed ${K.line};background:${K.dead};color:${K.mut};padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${id} · dead end">✕ ${id} <span style="font-size:11px">dead end</span>${(()=>{const t=hiddenNote(s,id);return t?`<div style="font-size:11px;white-space:normal">${t}</div>`:''})()}</div>`;
+  if(k==='c'){const t=hiddenNote(s,id);
+    const border=f||stay?`3px solid ${K.teal}`:prev?`2px dashed ${K.teal}`:on?`1.5px dashed ${K.teal}`:`1.5px dashed ${K.ink}`;
+    return `<div style="${base}max-width:220px;border:${border};background:${stay?K.stay:on?K.tint:K.white};padding:4px 8px">${head}<span>▸ ${id}</span>${badges(s,id,P)}</div>${t?`<div style="font-size:11px;color:${K.mut}">${t}</div>`:''}</div>`}
+  const border=f||stay?`3px solid ${K.teal}`:prev?`2px dashed ${K.teal}`:on?`1.5px solid ${K.teal}`:`1.5px solid ${K.ink}`;
+  const bg=stay?K.stay:on?K.tint:K.white;
+  const secs=s.secs[id];
+  const body=secs?secs.map(c=>secBox(s,id+'.'+c.id,c,P)).join(''):bars(s.h[id]||2,id.charCodeAt(0));
+  return `<div style="${base}max-width:${secs?280:220}px;border:${border};background:${bg};padding:6px 8px 8px">${head}<span>${id}</span>${badges(s,id,P)}</div>${body}</div>`;
+}
+
+// ---------------- layout ----------------
+const vkids=(s,id)=>folded(s,id)||s.ghost.has(id)?[]:kids(s,id);
+function weight(s,id){if(s.ghost.has(id))return .6;if(s.st[id]==='d')return .6;const k=vkids(s,id);return k.length?k.reduce((a,c)=>a+weight(s,c),0):1}
+function spans(ws){
+  const W=ws.reduce((a,b)=>a+b,0),raw=ws.map(w=>12*w/W);
+  const sp=raw.map(r=>Math.max(1,Math.floor(r)));let left=12-sp.reduce((a,b)=>a+b,0);
+  const ord=raw.map((r,i)=>[r-Math.floor(r),i]).sort((a,b)=>b[0]-a[0]);
+  for(let j=0;left>0;j++,left--)sp[ord[j%ord.length][1]]++;
+  while(left<0){const i=sp.indexOf(Math.max(...sp));sp[i]--;left++}
+  return sp;
+}
+const G12='display:grid;grid-template-columns:repeat(12,minmax(0,1fr));';
+const pct=x=>(Math.round(x*10000)/100)+'%';
+const split=f=>{f=Math.min(.999,Math.max(.001,f));return `grid-template-columns:${f}fr ${1-f}fr`};
+// Lay out one node: returns {html, c} where c is the x of its card's centre as a fraction of its block.
+function lay(s,id,P){
+  const ks=vkids(s,id);
+  if(!ks.length)return {html:`<div style="padding:0 4px">${card(s,id,P)}</div>`,c:.5};
+  const sp=spans(ks.map(k=>P.has(k)?Math.max(2,weight(s,k)*1.5):weight(s,k)));const st=[];let x=1;sp.forEach(n=>{st.push(x);x+=n});
+  const sub=ks.map(k=>lay(s,k,P));
+  const cc=sub.map((r,i)=>(st[i]-1+sp[i]*r.c)/12);           // child card centres, in this block
+  const ai=ks.findIndex(k=>P.has(k));
+  const c=ai>=0?cc[ai]:(cc[0]+cc[cc.length-1])/2;              // parent sits over its active child
+  const W0=2*Math.min(c,1-c),roomy=W0>=1/3;
+  const W=roomy?W0:1/3,L=roomy?c-W/2:Math.min(Math.max(c-W/2,0),1-W);
+  const act=ai>=0&&P.has(id),line=`1.5px solid ${K.line}`;
+  const top=`<div style="grid-column:1/13;grid-row:1"><div style="margin-left:${pct(L)};width:${pct(W)};padding:0 4px;box-sizing:border-box">${roomy?card(s,id,P):card(s,id,P).replace(/max-width:\d+px/,'max-width:none')}</div></div>`;
+  const stub=`<div style="grid-column:1/13;grid-row:2;display:grid;${split(c)};height:14px"><div style="border-right:${act?`3px solid ${K.teal}`:line}"></div><div></div></div>`;
+  const cells=ks.map((k,i)=>{
+    const on=P.has(k),gh=s.ghost.has(k),f=sub[i].c;
+    const drop=on?`3px solid ${K.teal}`:gh?`1.5px dashed ${K.red}`:line;
+    const conn=`<div style="display:grid;${split(f)};height:14px"><div style="border-top:${i>0?line:'0'};border-right:${drop}"></div><div style="border-top:${i<ks.length-1?line:'0'}"></div></div>`;
+    return `<div style="grid-column:${st[i]}/${st[i]+sp[i]};grid-row:3;align-self:start">${conn}${sub[i].html}</div>`;
+  }).join('');
+  return {html:`<div style="${G12}">${top}${stub}${cells}</div>`,c};
+}
+function stageCard(s,id,P){
+  const f=s.focus===id;
+  const ring=f?`box-shadow:0 0 0 3px ${K.teal};`:'';
+  const head=`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-weight:600">`;
+  let body;
+  if(isSec(id)){body=`<div style="font-size:11px;color:${K.mut}">section of ${id.split('.')[0]}</div>`+bars(s.h[id]||4)}
+  else body=s.secs[id]?s.secs[id].map(c=>secBox(s,id+'.'+c.id,c,P)).join(''):bars(Math.max(4,s.h[id]||4),2);
+  return `<div style="box-sizing:border-box;border:3px solid ${K.amb};border-radius:6px;background:${K.white};padding:8px 10px;color:${K.ink};${FONT}font-size:13px;${ring}">${head}<span>${id}</span>${badges(s,id,P)}</div>${body}</div>`;
+}
+function render(s){
+  const P=pathSet(s);
+  const path=[...P].reverse();
+  const head=s.focus
+    ?`<div style="font-size:12px;color:${K.mut};margin:0 0 12px">Focus <b style="color:${K.teal}">${s.focus}</b> · branch ${path.join(' → ')}</div>`
+    :`<div style="font-size:12px;color:${K.red};background:${K.redbg};border-radius:4px;padding:6px 10px;margin:0 0 12px">No focus${s.prev?` (it was on ${s.prev})`:''}. A prompt will be refused until the focus is moved.</div>`;
+  const minW=Math.max(520,Math.ceil(weight(s,s.root))*66);
+  const tree=`<div style="overflow-x:auto;padding-bottom:6px"><div style="min-width:${minW}px">${lay(s,s.root,P).html}</div></div>`;
+  const stg=s.stg.filter(x=>!s.ghost.has(x)&&s.st[x]!=='x');
+  const stage=stg.length?`<div style="margin-top:22px;border-top:2px solid ${K.amb};padding-top:10px"><div style="font-size:12px;font-weight:600;color:${K.amb};margin-bottom:8px">On stage</div><div style="${G12}gap:12px">${stg.map(id=>`<div style="grid-column:span ${12/stg.length}">${stageCard(s,id,P)}</div>`).join('')}</div></div>`:'';
+  return `<div style="background:${K.white};color:${K.ink};border-radius:8px;padding:14px;${FONT}">${head}${tree}${stage}</div>`;
+}
+
+// ---------------- operations (stand-in for the hook script) ----------------
+const $=q=>document.querySelector(q);
+const msg=(t,err)=>{const m=$('#msg');m.textContent=t;m.className='msg'+(err?' err':'')};
+function ancestorOfFocus(s,id){if(!s.focus)return false;for(let x=up(s,s.focus);x;x=up(s,x))if(x===id)return true;return false}
+function loseFocus(s,why){if(!s.focus)return;s.prev=s.focus;s.focus=null;msg(`Focus lost: ${why}. A prompt is refused until you move the focus.`,true)}
+const OPS={
+  focus(s,id){
+    if(s.ghost.has(id)||s.st[id]==='x')return msg(`Refused: ${id} is deleted.`,true);
+    if(hidden(s,id)&&!s.stg.includes(id))return msg(`Refused: ${id} is hidden. Only a staged node can be focused while hidden.`,true);
+    if(s.focus!==id){s.prev=s.focus;s.focus=id}
+    if(s.stay&&s.stay!==id)s.stay=null;
+    msg(`Focus on ${id}.`);
+  },
+  stage(s,id){
+    if(s.stg.includes(id)){s.stg=s.stg.filter(x=>x!==id);return msg(`${id} taken off stage.`)}
+    if(s.stg.length>=3)return msg('Refused: at most 3 on stage.',true);
+    s.stg.push(id);msg(`${id} on stage.`);
+  },
+  dead(s,id){
+    if(s.st[id]==='d'){delete s.st[id];return msg(`${id} is alive again.`)}
+    s.st[id]='d';
+    if(s.focus===id||(ancestorOfFocus(s,id)&&!s.stg.includes(s.focus)))loseFocus(s,`${id} is a dead end`);else msg(`${id} marked dead.`);
+  },
+  fold(s,id){
+    if(s.st[id]==='c'){delete s.st[id];return msg(`${id} unfolded.`)}
+    s.st[id]='c';
+    if(s.stay===id){s.stay=s.stay;loseFocus(s,`${id} is stayed and was folded`);return}
+    if(ancestorOfFocus(s,id)&&!s.stg.includes(s.focus))loseFocus(s,`${id} was folded above it`);else msg(`${id} folded.`);
+  },
+  stay(s,id){
+    if(s.stay===id){s.stay=null;return msg(`${id} released.`)}
+    if(hidden(s,id)&&!s.stg.includes(id))return msg(`Refused: ${id} is hidden.`,true);
+    s.stay=id;if(s.focus!==id){s.prev=s.focus;s.focus=id}msg(`Staying on ${id}: every prompt revises it.`);
+  },
+  delete(s,id){
+    if(isSec(id)){s.st[id]='x';allSecIds(s).filter(x=>x.startsWith(id+'.')).forEach(x=>s.st[x]='x');
+      if(s.focus&&(s.focus===id||s.focus.startsWith(id+'.')))loseFocus(s,`${id} was deleted`);else msg(`${id} deleted.`);return}
+    if(id===s.root)return msg('Refused: the root cannot be deleted.',true);
+    const ks=kids(s,id).filter(k=>!s.ghost.has(k));
+    if(ks.length>1)return msg(`Refused: ${id} is a branch point (${ks.length} replies below it).`,true);
+    const p=s.par[id];ks.forEach(k=>{s.par[k]=p;s.order.splice(s.order.indexOf(k),1);s.order.splice(s.order.indexOf(id),0,k)});
+    s.ghost.add(id);s.stg=s.stg.filter(x=>x!==id);
+    if(s.focus===id)loseFocus(s,`${id} was deleted`);else msg(`${id} deleted; ${ks.join(', ')||'nothing'} moved up to ${p}.`);
+  },
+  taller(s,id){s.h[id]=(s.h[id]||(isSec(id)?1:2))+3;msg(`${id} revised: longer.`)},
+  shorter(s,id){s.h[id]=Math.max(1,(s.h[id]||(isSec(id)?1:2))-3);msg(`${id} revised: shorter.`)},
+};
+
+// ---------------- page wiring ----------------
+let html='';
+function draw(){
+  html=render(st);
+  $('#out').innerHTML=html;
+  $('#src').textContent=html;
+}
+function fillTargets(){
+  const cur=$('#tgt').value;
+  const ids=[...st.order,...allSecIds(st)];
+  $('#tgt').innerHTML=ids.map(id=>`<option value="${esc(id)}">${esc(id)}</option>`).join('');
+  $('#tgt').value=ids.includes(cur)?cur:(st.focus||ids[0]);
+}
+function pick(id){
+  const sc=ALL.find(x=>x.id===id)||ALL[0];
+  st=load(sc);$('#scnNote').textContent=sc.title;msg('');fillTargets();draw();
+  try{localStorage.setItem('cgp-scn',sc.id)}catch{}
+  if(location.hash.slice(1)!==sc.id)history.replaceState(null,'','#'+sc.id);
+}
+$('#scn').innerHTML=GROUPS.map(([g,list])=>`<optgroup label="${esc(g)}">${list.map(x=>`<option value="${x.id}">${x.id} · ${esc(x.title)}</option>`).join('')}</optgroup>`).join('');
+$('#scn').addEventListener('change',e=>pick(e.target.value));
+document.querySelector('.ctl').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-op]');if(!b)return;
+  const op=b.dataset.op;
+  if(op==='reset'){pick(st.sc.id);return}
+  OPS[op](st,$('#tgt').value);fillTargets();draw();
+});
+$('#copy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(html);msg('Copied the static markup.')}catch{msg('Copy failed: open "Static markup" below and copy it from there.',true)}
+});
+document.querySelectorAll('input[name=bgc]').forEach(r=>r.addEventListener('change',e=>$('#frame').classList.toggle('dark',e.target.value==='dark')));
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(ALL.some(x=>x.id===h)){$('#scn').value=h;pick(h)}});
+let start=location.hash.slice(1);
+if(!ALL.some(x=>x.id===start)){try{start=localStorage.getItem('cgp-scn')}catch{start=null}}
+if(!ALL.some(x=>x.id===start))start='1a';
+$('#scn').value=start;pick(start);
+window.__cgp={ALL,load,render};
+}
+</script>
+</body>
+</html>
