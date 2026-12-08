@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -40,6 +40,11 @@ export type Session = {
   touched: string[];
   /** The commit=always check already refused a stop this turn. */
   commitNagged?: boolean;
+  /**
+   * The reason the Stop hook last gave for sending the agent back. Copilot CLI
+   * passes it back in as the next prompt; that prompt continues the turn.
+   */
+  sentBack?: string;
 };
 
 /** Walks up from `start` to a directory holding `.catwalk/`. Without one, the root is `start`. */

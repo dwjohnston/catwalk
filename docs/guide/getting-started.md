@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLguyVCkUbTCPzphcYQ
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -47,9 +47,7 @@ copilot plugin marketplace add dwjohnston/catwalk
 copilot plugin install catwalk@catwalk
 ```
 
-::: warning Copilot support is untested
-The Copilot hooks follow Copilot's documented hook format, but they haven't been run against Copilot CLI yet.
-:::
+catwalk works the same way in both. Copilot support has been tested with Copilot CLI 1.0.123.
 
 ## Turn catwalk mode on
 

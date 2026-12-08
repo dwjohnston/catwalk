@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -149,17 +149,78 @@ test("commit always refuses one stop while a file edited this turn is uncommitte
 test("Copilot: its own output shape, and the Claude registration stands aside", async () => {
   const t = setup();
   await runCatwalk(t.d, ["set", "commit", "never"], ROOT);
-  const deny = await t.hook("PreToolUse", { tool_name: "bash", toolArgs: JSON.stringify({ command: "git commit -m x" }) }, "copilot");
+  // the payload as Copilot CLI sends it to a hook registered as PreToolUse
+  const deny = await t.hook("PreToolUse", { timestamp: "2026-12-08T22:42:32.424Z", tool_name: "Bash", tool_input: { command: "git commit -m x" } }, "copilot");
   expect(deny).toMatchObject({ permissionDecision: "deny" });
+  expect(await t.hook("PreToolUse", { tool_name: "bash", toolArgs: JSON.stringify({ command: "git commit -m x" }) }, "copilot")).toMatchObject({ permissionDecision: "deny" });
   expect(await t.hook("PreToolUse", { timestamp: 1, tool_name: "Bash", tool_input: { command: "git commit" } }, "claude")).toBeUndefined();
-  // Copilot hears of a settings change on its next tool call
-  expect(await t.hook("PostToolUse", { tool_name: "bash" }, "copilot")).toMatchObject({ additionalContext: expect.stringContaining("commit = never") });
+  // a settings change made mid-turn arrives with the next tool call
+  expect(await t.hook("PostToolUse", { tool_name: "Bash" }, "copilot")).toMatchObject({ additionalContext: expect.stringContaining("commit = never") });
 });
 
-test("Copilot: /catwalk isn't run by the prompt hook (the skill runs it)", async () => {
+test("Copilot: /catwalk runs in the prompt hook, with no model turn and no node", async () => {
   const t = setup();
-  expect(await t.prompt("/catwalk on", "copilot")).toBeUndefined();
-  expect(await t.fs.exists(`${ROOT}/.catwalk`)).toBe(false);
+  const on = await t.prompt("/catwalk on", "copilot");
+  expect(on).toMatchObject({ decision: "block" });
+  expect(on).not.toHaveProperty("suppressOriginalPrompt");
+  expect(reason(on)).toContain("catwalk mode on");
+  expect(reason(await t.prompt("/catwalk set commit never", "copilot"))).toContain("never");
+  expect(Object.keys((await t.graph()).nodes)).toEqual([]);
+});
+
+test("Copilot: a settings change arrives with the next prompt, and a prompt gets its draft", async () => {
+  const t = setup();
+  await runCatwalk(t.d, ["on"], ROOT);
+  await t.hook("SessionStart", {}, "copilot");
+  await runCatwalk(t.d, ["set", "commit", "never"], ROOT);
+  const out = String((await t.prompt("hello", "copilot") as { additionalContext?: string })?.additionalContext ?? "");
+  expect(out).toContain("commit = never");
+  expect(out).toContain(DRAFT);
+  // Edit as Copilot sends it: `path`, not `file_path`
+  const edit = await t.hook("PreToolUse", { tool_name: "Edit", tool_input: { path: `${ROOT}/.catwalk/state.json`, old_str: "a", new_str: "b" } }, "copilot");
+  expect(edit).toMatchObject({ permissionDecision: "deny" });
+  expect(await t.hook("PreToolUse", { tool_name: "Edit", tool_input: { path: DRAFT, old_str: "a", new_str: "b" } }, "copilot")).toBeUndefined();
+});
+
+test("Copilot: the last reply is read from its events.jsonl transcript", async () => {
+  const t = setup();
+  await runCatwalk(t.d, ["on"], ROOT);
+  await t.prompt("hello", "copilot");
+  const transcript = `${ROOT}/events.jsonl`;
+  await t.fs.write(transcript, [
+    { type: "assistant.message", data: { content: "", toolRequests: [{ toolCallId: "t1" }] } },
+    { type: "tool.execution_complete", data: { toolCallId: "t1" } },
+    { type: "assistant.message", data: { content: "Hi there, answered only in the chat." } },
+    { type: "assistant.turn_end", data: { turnId: "1" } },
+  ].map((e) => JSON.stringify(e)).join("\n"));
+  // sent back once to write the draft, then the chat reply is kept as the node
+  expect(reason(await t.hook("Stop", { transcript_path: transcript, stop_hook_active: false }, "copilot"))).toContain(DRAFT);
+  await t.hook("Stop", { transcript_path: transcript, stop_hook_active: true }, "copilot");
+  expect((await t.graph()).nodes.n1?.chat ?? "").toBe("");
+  expect(await t.fs.read(`${CONV}/nodes/n1.md`)).toContain("answered only in the chat");
+});
+
+test("Copilot: the Stop hook's reason, passed back in as a prompt, continues the turn", async () => {
+  const t = setup();
+  await runCatwalk(t.d, ["on"], ROOT);
+  await runCatwalk(t.d, ["set", "commit", "always"], ROOT);
+  await t.prompt("hello", "copilot");
+  await t.hook("PostToolUse", { tool_name: "Edit", tool_input: { path: `${ROOT}/src/a.ts` } }, "copilot");
+  t.git.dirty.add("src/a.ts");
+  // answered only in the chat, with an uncommitted edit: sent back for both
+  const sentBack = reason(await t.hook("Stop", { last_assistant_message: "4" }, "copilot"));
+  expect(sentBack).toContain(DRAFT);
+  expect(sentBack).toContain("src/a.ts");
+  // Copilot runs the prompt hook on the reason: no new node, the draft is kept
+  expect(await t.prompt(sentBack, "copilot")).toBeUndefined();
+  await t.writeDraft("2 + 2 = 4.\n");
+  expect(await t.hook("Stop", { stop_hook_active: true }, "copilot")).toBeUndefined();
+  const g = await t.graph();
+  expect(Object.keys(g.nodes)).toEqual(["n1"]);
+  expect(await t.fs.read(`${CONV}/nodes/n1.md`)).toContain("2 + 2 = 4.");
+  // the user's next prompt is a new node as usual
+  await t.prompt("and 3+3?", "copilot");
+  expect(await t.fs.read(DRAFT)).toContain("n2");
 });
 
 test("new and switch conversations", async () => {

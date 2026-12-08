@@ -8,7 +8,7 @@ description: Runs the user's /catwalk command (on, off, set commit never|always|
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -20,13 +20,13 @@ catwalk keeps per-project settings in `.catwalk/`, and its hooks apply them. Onl
 
 ## Run the command
 
-In Claude Code a typed `/catwalk …` is normally run by catwalk's prompt hook before you see it. If it reaches you anyway, or the user asks in plain words, run the command in a shell from the project folder, then show the user its output:
+In Claude Code and GitHub Copilot CLI a typed `/catwalk …` is normally run by catwalk's prompt hook before you see it. If it reaches you anyway, or the user asks in plain words, run the command in a shell from the project folder, then show the user its output:
 
 ```bash
 bun "${CLAUDE_PLUGIN_ROOT}/src/cli.ts" <arguments>
 ```
 
-If that path doesn't exist (in GitHub Copilot CLI it may not be filled in), find the plugin's copy:
+If that variable is empty, find the plugin's copy:
 
 ```bash
 bun "$(find ~/.copilot ~/.claude -path '*catwalk*/src/cli.ts' 2>/dev/null | sort | tail -1)" <arguments>
@@ -47,4 +47,4 @@ Only change a setting the user asked for. When a request is unclear, show the he
 
 ## In catwalk mode
 
-The hooks give you the turn's instructions: write your reply into the draft file you're told, then end with one short line in the chat. Prompts that are navigation commands (`:dead n4`, `:fold n2..n5`, `@n4` on its own) are carried out by the hooks: reply `ok`.
+The hooks give you the turn's instructions: write your reply into the draft file you're told, then end with one short line in the chat. Prompts that are navigation commands (`:dead n4`, `:fold n2..n5`, `@n4` on its own) are carried out by the hooks. If one reaches you anyway, reply `ok`.

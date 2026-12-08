@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr
+Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -13,7 +13,7 @@ Humans: add your notes here
 
 ## The `/catwalk` command
 
-In Claude Code, `/catwalk …` runs in the prompt hook, with no model turn. In GitHub Copilot CLI it goes through the plugin's `catwalk` skill. In a terminal, run `bun <plugin folder>/src/cli.ts …`.
+In Claude Code and GitHub Copilot CLI, `/catwalk …` runs in the prompt hook, with no model turn. Asked in plain words ("never commit"), the agent runs it through the plugin's `catwalk` skill. In a terminal, run `bun <plugin folder>/src/cli.ts …`.
 
 | Command | Does |
 | --- | --- |
@@ -26,7 +26,7 @@ In Claude Code, `/catwalk …` runs in the prompt hook, with no model turn. In G
 | `/catwalk new <conversation-name>` | Starts a new conversation. |
 | `/catwalk switch <conversation-name>` | Switches to another conversation. |
 
-A change reaches a running session with its next prompt (in Copilot, with its next tool call).
+A change reaches a running session with its next prompt, or its next tool call if it was made mid-turn.
 
 ## Addresses
 
@@ -53,7 +53,7 @@ The focus is lost when its node is deleted, or when it, or a node above it, is m
 
 ## Navigation commands
 
-These run with no model turn. In Copilot the agent still sees the prompt, and replies `ok`.
+These run with no model turn.
 
 | Command | Takes | Does | Sections |
 | --- | --- | --- | --- |

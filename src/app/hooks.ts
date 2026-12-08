@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -14,8 +14,11 @@
 
 // One entry point for every hook event, for both hosts:
 //   claude   Claude Code (hooks/hooks.json)
-//   copilot  GitHub Copilot CLI (hooks.json), registered with PascalCase event
-//            names, so its payloads come in Claude's shape. Only the output differs.
+//   copilot  GitHub Copilot CLI (hooks.json), registered with Claude Code's event
+//            names, so its payloads come in Claude's shape (tool names too: Bash,
+//            Edit, Write). It honours the same decisions: a blocked prompt is shown
+//            to the user with no model turn, and a blocked Stop sends the agent
+//            back. Only the output shape differs. Checked against Copilot CLI 1.0.123.
 // Does nothing in a project until catwalk is turned on there, so it is safe to
 // install everywhere.
 import { resolve, sep } from "node:path";
@@ -67,14 +70,13 @@ export type Result = { context?: string; deny?: string; block?: string };
 
 const CATWALK_CMD = /^\s*\/catwalk(?:\s+([\s\S]*))?$/;
 
-export async function decide(d: Deps, event: string, input: Input, host: Host): Promise<Result> {
+export async function decide(d: Deps, event: string, input: Input): Promise<Result> {
   const cwd = String(field(input, "cwd") ?? "") || undefined;
   const start = startDir(d, cwd);
 
   // `/catwalk …` typed as a prompt runs here, before the .catwalk/ check, since
-  // `/catwalk on` may create it. Copilot drops this hook's output, so there the
-  // skill runs it instead.
-  if (event === "UserPromptSubmit" && host === "claude") {
+  // `/catwalk on` may create it.
+  if (event === "UserPromptSubmit") {
     const m = CATWALK_CMD.exec(String(field(input, "prompt") ?? ""));
     if (m) return { block: (await runCatwalk(d, (m[1] ?? "").trim().split(/\s+/).filter(Boolean), start)).out };
   }
@@ -96,10 +98,17 @@ export async function decide(d: Deps, event: string, input: Input, host: Host): 
     }
 
     case "UserPromptSubmit": {
-      // Copilot drops this output but runs the hook, so the side effects (the
-      // new node, the draft and its header) still happen.
+      const prompt = String(field(input, "prompt") ?? "");
+      // Copilot CLI passes a Stop hook's reason back in as a prompt. That isn't
+      // the user: the turn goes on, with its node, draft and edited files.
+      if (session.sentBack !== undefined) {
+        const resumed = prompt.trim() === session.sentBack.trim();
+        session.sentBack = undefined;
+        await writeSession(d, root, sid, session);
+        if (resumed) return {};
+      }
       const parts: string[] = [];
-      if (host === "claude" && session.injected !== settingsKey(state)) {
+      if (session.injected !== settingsKey(state)) {
         parts.push(changedNotice(state, cli));
         session.injected = settingsKey(state);
       }
@@ -107,7 +116,7 @@ export async function decide(d: Deps, event: string, input: Input, host: Host): 
       session.commitNagged = false;
       await writeSession(d, root, sid, session);
       if (state.on) {
-        const r = await conv.onPrompt(d, root, String(field(input, "prompt") ?? ""));
+        const r = await conv.onPrompt(d, root, prompt);
         if (r.block) return { block: r.block };
         if (r.context) parts.push(r.context);
       }
@@ -149,8 +158,9 @@ export async function decide(d: Deps, event: string, input: Input, host: Host): 
       const tool = String(field(input, "tool_name") ?? "");
       const fp = filePathOf(toolInput(input));
       if (WRITE_TOOLS.has(tool) && fp) session.touched.push(resolve(here, String(fp)));
-      // A change reaches Claude Code with the next prompt. Copilot can't take
-      // context there, so it hears on the next tool call instead.
+      // A change usually arrives with the next prompt. One made from a shell
+      // mid-turn (the skill runs the command for a plain-words request) arrives
+      // with the next tool call.
       let context: string | undefined;
       if (session.injected !== settingsKey(state)) {
         context = changedNotice(state, cli);
@@ -173,10 +183,12 @@ export async function decide(d: Deps, event: string, input: Input, host: Host): 
         if (reason) {
           reasons.push(reason);
           session.commitNagged = true;
-          await writeSession(d, root, sid, session);
         }
       }
-      return reasons.length ? { block: reasons.join("\n\n") } : {};
+      const block = reasons.join("\n\n");
+      session.sentBack = block || undefined;
+      await writeSession(d, root, sid, session);
+      return block ? { block } : {};
     }
   }
   return {};
@@ -215,5 +227,5 @@ export const wrongHost = (input: Input, host: Host) => host === "claude" && inpu
 export async function handle(d: Deps, event: string, input: Input, host: Host): Promise<Output> {
   if (wrongHost(input, host)) return undefined;
   const name = event || String(field(input, "hook_event_name") ?? "");
-  return format(name, await decide(d, name, input, host), host);
+  return format(name, await decide(d, name, input), host);
 }

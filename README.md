@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr
+Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -39,7 +39,7 @@ copilot plugin marketplace add dwjohnston/catwalk
 copilot plugin install catwalk@catwalk
 ```
 
-Copilot support follows GitHub's hooks reference, but it hasn't been tested against a live Copilot session yet.
+Both run the same hooks and the same `/catwalk` command. Copilot support has been tested with Copilot CLI 1.0.123.
 
 ## Use
 

@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLguyVCkUbTCPzphcYQ
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -15,7 +15,7 @@ Humans: add your notes here
 Written from the spec in [issue #5](https://github.com/dwjohnston/catwalk/issues/5), ahead of the implementation.
 :::
 
-Type `/catwalk …` in Claude Code to run it with no model turn, or run `catwalk …` in a terminal in your project.
+Type `/catwalk …` in Claude Code or GitHub Copilot CLI to run it with no model turn, or run `catwalk …` in a terminal in your project.
 
 | Command | Does |
 | --- | --- |
