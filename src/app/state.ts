@@ -1,0 +1,94 @@
+/**
+ * 🤖
+ * This file was created with AI
+ *
+ * Harness: Claude Code
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Supervising engineer: blacksheep-bot
+ *
+ *
+ * Humans: add your notes here
+ *
+ *
+ */
+
+// catwalk's state: one directory per project, `.catwalk/`, which ignores itself in git.
+//
+//   .catwalk/
+//     .gitignore                 `*`
+//     state.json                 { on, commit, conversation }
+//     sessions/<id>.json         per session: what was injected, files edited this turn
+//     conversations/<name>/
+//       graph.json               the graph (written only by catwalk)
+//       draft.md                 the one file the agent writes
+//       conversation.md          the view
+//       nodes/<id>.md            each reply, for the agent to re-read
+//       events.jsonl             every operation, appended
+import { dirname, join, resolve } from "node:path";
+import type { Deps } from "./deps.ts";
+
+export const DIR = ".catwalk";
+export const DEFAULT_CONVERSATION = "main";
+
+export type CommitAxis = "never" | "always";
+export type State = { on: boolean; commit?: CommitAxis; conversation: string };
+
+export type Session = {
+  /** Hash of the settings last injected into this session. */
+  injected?: string;
+  /** Files written this turn (reset on each prompt). */
+  touched: string[];
+  /** The commit=always check already refused a stop this turn. */
+  commitNagged?: boolean;
+};
+
+/** Walks up from `start` to a directory holding `.catwalk/`. Without one, the root is `start`. */
+export async function findRoot(d: Deps, start: string): Promise<string> {
+  let dir = resolve(start);
+  for (;;) {
+    if (await d.fs.exists(join(dir, DIR))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) return resolve(start);
+    dir = parent;
+  }
+}
+
+export const startDir = (d: Deps, cwd?: string) => d.config.projectDir || cwd || d.config.cwd;
+export const catwalkDir = (root: string) => join(root, DIR);
+
+async function readJson<T>(d: Deps, path: string, fallback: T): Promise<T> {
+  const text = await d.fs.read(path);
+  if (text === undefined) return fallback;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export const writeJson = (d: Deps, path: string, value: unknown) => d.fs.write(path, `${JSON.stringify(value, null, 2)}\n`);
+
+export async function ensureDir(d: Deps, root: string): Promise<void> {
+  const gi = join(catwalkDir(root), ".gitignore");
+  if (!(await d.fs.exists(gi))) await d.fs.write(gi, "# catwalk's state: per person, never committed.\n*\n");
+}
+
+export async function readState(d: Deps, root: string): Promise<State> {
+  const s = await readJson<Partial<State>>(d, join(catwalkDir(root), "state.json"), {});
+  return { on: s.on === true, conversation: s.conversation || DEFAULT_CONVERSATION, ...(s.commit ? { commit: s.commit } : {}) };
+}
+
+export async function writeState(d: Deps, root: string, s: State): Promise<void> {
+  await ensureDir(d, root);
+  await writeJson(d, join(catwalkDir(root), "state.json"), s);
+}
+
+const sessionPath = (root: string, id: string) => join(catwalkDir(root), "sessions", `${id.replace(/[^\w.-]/g, "_")}.json`);
+
+export async function readSession(d: Deps, root: string, id: string): Promise<Session> {
+  const s = await readJson<Session>(d, sessionPath(root, id), { touched: [] });
+  s.touched ??= [];
+  return s;
+}
+
+export const writeSession = (d: Deps, root: string, id: string, s: Session) => writeJson(d, sessionPath(root, id), s);

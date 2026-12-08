@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "hooks": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "bash": "for r in \"${COPILOT_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\" \"${PLUGIN_ROOT:-}\"; do [ -f \"$r/hooks/run.sh\" ] && exec bash \"$r/hooks/run.sh\" SessionStart copilot; done; f=$(find \"${COPILOT_HOME:-$HOME/.copilot}\" -path \"*catwalk*/hooks/run.sh\" 2>/dev/null | sort | tail -1); [ -n \"$f\" ] && exec bash \"$f\" SessionStart copilot; exit 0",
+        "timeoutSec": 15
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "type": "command",
+        "bash": "for r in \"${COPILOT_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\" \"${PLUGIN_ROOT:-}\"; do [ -f \"$r/hooks/run.sh\" ] && exec bash \"$r/hooks/run.sh\" UserPromptSubmit copilot; done; f=$(find \"${COPILOT_HOME:-$HOME/.copilot}\" -path \"*catwalk*/hooks/run.sh\" 2>/dev/null | sort | tail -1); [ -n \"$f\" ] && exec bash \"$f\" UserPromptSubmit copilot; exit 0",
+        "timeoutSec": 15
+      }
+    ],
+    "PreToolUse": [
+      {
+        "type": "command",
+        "bash": "for r in \"${COPILOT_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\" \"${PLUGIN_ROOT:-}\"; do [ -f \"$r/hooks/run.sh\" ] && exec bash \"$r/hooks/run.sh\" PreToolUse copilot; done; f=$(find \"${COPILOT_HOME:-$HOME/.copilot}\" -path \"*catwalk*/hooks/run.sh\" 2>/dev/null | sort | tail -1); [ -n \"$f\" ] && exec bash \"$f\" PreToolUse copilot; exit 0",
+        "timeoutSec": 15
+      }
+    ],
+    "PostToolUse": [
+      {
+        "type": "command",
+        "bash": "for r in \"${COPILOT_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\" \"${PLUGIN_ROOT:-}\"; do [ -f \"$r/hooks/run.sh\" ] && exec bash \"$r/hooks/run.sh\" PostToolUse copilot; done; f=$(find \"${COPILOT_HOME:-$HOME/.copilot}\" -path \"*catwalk*/hooks/run.sh\" 2>/dev/null | sort | tail -1); [ -n \"$f\" ] && exec bash \"$f\" PostToolUse copilot; exit 0",
+        "timeoutSec": 15
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "bash": "for r in \"${COPILOT_PLUGIN_ROOT:-}\" \"${CLAUDE_PLUGIN_ROOT:-}\" \"${PLUGIN_ROOT:-}\"; do [ -f \"$r/hooks/run.sh\" ] && exec bash \"$r/hooks/run.sh\" Stop copilot; done; f=$(find \"${COPILOT_HOME:-$HOME/.copilot}\" -path \"*catwalk*/hooks/run.sh\" 2>/dev/null | sort | tail -1); [ -n \"$f\" ] && exec bash \"$f\" Stop copilot; exit 0",
+        "timeoutSec": 30
+      }
+    ]
+  }
+}

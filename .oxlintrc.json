@@ -4,7 +4,7 @@
   "categories": {
     "correctness": "error"
   },
-  "ignorePatterns": [".agents/**", ".versioned-docs/**", "docs/.vitepress/cache/**", "docs/.vitepress/dist/**"],
+  "ignorePatterns": [".agents/**", "src/domain/layout/prototype/**", ".versioned-docs/**", "docs/.vitepress/cache/**", "docs/.vitepress/dist/**"],
   "rules": {
     "node/no-sync": "error",
     "no-restricted-properties": [

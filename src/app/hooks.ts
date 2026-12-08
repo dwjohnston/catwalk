@@ -1,0 +1,219 @@
+/**
+ * 🤖
+ * This file was created with AI
+ *
+ * Harness: Claude Code
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Supervising engineer: blacksheep-bot
+ *
+ *
+ * Humans: add your notes here
+ *
+ *
+ */
+
+// One entry point for every hook event, for both hosts:
+//   claude   Claude Code (hooks/hooks.json)
+//   copilot  GitHub Copilot CLI (hooks.json), registered with PascalCase event
+//            names, so its payloads come in Claude's shape. Only the output differs.
+// Does nothing in a project until catwalk is turned on there, so it is safe to
+// install everywhere.
+import { resolve, sep } from "node:path";
+import { commitAlwaysBlock, commitNeverDeny } from "./commit.ts";
+import { runCatwalk } from "./commands.ts";
+import * as conv from "./conversation.ts";
+import { type Deps, hash } from "./deps.ts";
+import { instructions } from "./instructions.ts";
+import { DIR, type State, catwalkDir, findRoot, readSession, readState, startDir, writeSession } from "./state.ts";
+import { lastAssistantText } from "./transcript.ts";
+
+export type Input = Record<string, unknown>;
+export type Host = "claude" | "copilot";
+
+/** snake_case (Claude, Copilot with PascalCase events) or camelCase (Copilot's own). */
+function field(input: Input, snake: string): unknown {
+  const camel = snake.replace(/_([a-z])/g, (_m, ch: string) => ch.toUpperCase());
+  return input[snake] ?? input[camel];
+}
+
+/** Copilot may pass tool arguments as a JSON string. */
+function toolInput(input: Input): Input {
+  const raw = field(input, "tool_input") ?? input.toolArgs;
+  if (typeof raw === "string") {
+    try {
+      return JSON.parse(raw) as Input;
+    } catch {
+      return {};
+    }
+  }
+  return (raw as Input) ?? {};
+}
+
+const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit", "create", "edit", "str_replace_editor", "apply_patch"]);
+const SHELL_TOOLS = new Set(["Bash", "bash", "shell"]);
+const filePathOf = (ti: Input) => ti.file_path ?? ti.filePath ?? ti.path ?? ti.notebook_path;
+
+const settingsKey = (s: State) => hash({ on: s.on, commit: s.commit ?? null, conversation: s.conversation });
+
+function changedNotice(s: State, cli: string): string {
+  const text = instructions(s, cli);
+  return text
+    ? `The user changed the catwalk settings. These replace any earlier catwalk instructions.\n\n${text}`
+    : "The user turned catwalk off. Ignore earlier catwalk instructions.";
+}
+
+/** What a hook decided, before it is shaped for a host. */
+export type Result = { context?: string; deny?: string; block?: string };
+
+const CATWALK_CMD = /^\s*\/catwalk(?:\s+([\s\S]*))?$/;
+
+export async function decide(d: Deps, event: string, input: Input, host: Host): Promise<Result> {
+  const cwd = String(field(input, "cwd") ?? "") || undefined;
+  const start = startDir(d, cwd);
+
+  // `/catwalk …` typed as a prompt runs here, before the .catwalk/ check, since
+  // `/catwalk on` may create it. Copilot drops this hook's output, so there the
+  // skill runs it instead.
+  if (event === "UserPromptSubmit" && host === "claude") {
+    const m = CATWALK_CMD.exec(String(field(input, "prompt") ?? ""));
+    if (m) return { block: (await runCatwalk(d, (m[1] ?? "").trim().split(/\s+/).filter(Boolean), start)).out };
+  }
+
+  const root = await findRoot(d, start);
+  if (!(await d.fs.exists(catwalkDir(root)))) return {};
+  const state = await readState(d, root);
+  const sid = String(field(input, "session_id") ?? "default");
+  const session = await readSession(d, root, sid);
+  const cli = d.config.cliCommand;
+  const here = cwd ?? root;
+
+  switch (event) {
+    case "SessionStart": {
+      const text = [instructions(state, cli), state.on ? await conv.sessionContext(d, root) : ""].filter(Boolean).join("\n\n");
+      session.injected = settingsKey(state);
+      await writeSession(d, root, sid, session);
+      return text ? { context: text } : {};
+    }
+
+    case "UserPromptSubmit": {
+      // Copilot drops this output but runs the hook, so the side effects (the
+      // new node, the draft and its header) still happen.
+      const parts: string[] = [];
+      if (host === "claude" && session.injected !== settingsKey(state)) {
+        parts.push(changedNotice(state, cli));
+        session.injected = settingsKey(state);
+      }
+      session.touched = [];
+      session.commitNagged = false;
+      await writeSession(d, root, sid, session);
+      if (state.on) {
+        const r = await conv.onPrompt(d, root, String(field(input, "prompt") ?? ""));
+        if (r.block) return { block: r.block };
+        if (r.context) parts.push(r.context);
+      }
+      return parts.length ? { context: parts.join("\n\n") } : {};
+    }
+
+    case "PreToolUse": {
+      const tool = String(field(input, "tool_name") ?? "");
+      const ti = toolInput(input);
+      const draft = state.on ? conv.paths(root, state.conversation).draft : undefined;
+      if (WRITE_TOOLS.has(tool)) {
+        const fp = filePathOf(ti);
+        if (fp) {
+          const abs = resolve(here, String(fp));
+          if (abs.split(sep).includes(DIR) && abs !== draft) {
+            return {
+              deny: draft
+                ? `catwalk mode: write your reply only to ${draft}. The rest of ${DIR}/ is managed by catwalk.`
+                : `${DIR}/ holds the user's catwalk settings and is changed only with /catwalk. Don't edit it.`,
+            };
+          }
+        }
+      }
+      if (SHELL_TOOLS.has(tool)) {
+        const cmd = String(ti.command ?? "");
+        const writes = /(>|\btee\b|\s-i\b|\brm\b|\bmv\b|\bcp\b|\btruncate\b)/.test(cmd);
+        if (cmd.includes(`${DIR}/`) && writes && !(draft && cmd.includes("draft.md") && !/\brm\b/.test(cmd))) {
+          return { deny: `${DIR}/ is managed by catwalk. ${draft ? `Write your reply with your file-writing tool to ${draft}.` : "Use /catwalk."}` };
+        }
+        if (state.commit === "never") {
+          const reason = commitNeverDeny(cmd);
+          if (reason) return { deny: reason };
+        }
+      }
+      return {};
+    }
+
+    case "PostToolUse": {
+      const tool = String(field(input, "tool_name") ?? "");
+      const fp = filePathOf(toolInput(input));
+      if (WRITE_TOOLS.has(tool) && fp) session.touched.push(resolve(here, String(fp)));
+      // A change reaches Claude Code with the next prompt. Copilot can't take
+      // context there, so it hears on the next tool call instead.
+      let context: string | undefined;
+      if (session.injected !== settingsKey(state)) {
+        context = changedNotice(state, cli);
+        session.injected = settingsKey(state);
+      }
+      await writeSession(d, root, sid, session);
+      return context ? { context } : {};
+    }
+
+    case "Stop": {
+      const active = Boolean(field(input, "stop_hook_active"));
+      const reasons: string[] = [];
+      if (state.on) {
+        const said = String(field(input, "last_assistant_message") ?? "") || (await lastAssistantText(d.fs, field(input, "transcript_path")));
+        const r = await conv.onStop(d, root, said, active);
+        if (r.block) reasons.push(r.block);
+      }
+      if (state.commit === "always" && !session.commitNagged) {
+        const reason = await commitAlwaysBlock(d, session.touched.filter((f) => !f.split(sep).includes(DIR)));
+        if (reason) {
+          reasons.push(reason);
+          session.commitNagged = true;
+          await writeSession(d, root, sid, session);
+        }
+      }
+      return reasons.length ? { block: reasons.join("\n\n") } : {};
+    }
+  }
+  return {};
+}
+
+export type Output = Record<string, unknown> | undefined;
+
+/** Shape a Result for the host. */
+export function format(event: string, r: Result, host: Host): Output {
+  if (r.deny) {
+    return host === "claude"
+      ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: r.deny } }
+      : { permissionDecision: "deny", permissionDecisionReason: r.deny };
+  }
+  if (r.block) {
+    // A blocked prompt in Claude Code: show the reason without echoing the prompt back.
+    return event === "UserPromptSubmit" && host === "claude"
+      ? { decision: "block", reason: r.block, suppressOriginalPrompt: true }
+      : { decision: "block", reason: r.block };
+  }
+  if (r.context) {
+    return host === "claude"
+      ? { hookSpecificOutput: { hookEventName: event, additionalContext: r.context } }
+      : { additionalContext: r.context };
+  }
+  return undefined;
+}
+
+/**
+ * Copilot may also run the Claude registration (hooks/hooks.json). Its payloads
+ * carry `timestamp`, Claude Code's don't: the Claude registration stands aside,
+ * and Copilot's own (hooks.json) handles the event.
+ */
+export const wrongHost = (input: Input, host: Host) => host === "claude" && input.timestamp !== undefined;
+
+export async function handle(d: Deps, event: string, input: Input, host: Host): Promise<Output> {
+  if (wrongHost(input, host)) return undefined;
+  const name = event || String(field(input, "hook_event_name") ?? "");
+  return format(name, await decide(d, name, input, host), host);
+}

@@ -3,11 +3,14 @@
   "owner": {
     "name": "David Johnston"
   },
+  "metadata": {
+    "description": "The catwalk plugin for Claude Code and GitHub Copilot CLI."
+  },
   "plugins": [
     {
       "name": "catwalk",
       "source": "./",
-      "description": "Hooks, a CLI and a skill for Claude Code and GitHub Copilot CLI."
+      "description": "Conversation graphs and commit rules for coding agents: replies go into a branching graph you steer with prompt prefixes, and hooks enforce never or always committing."
     }
   ]
 }

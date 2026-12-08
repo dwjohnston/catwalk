@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ
+ * Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr
  * Supervising engineer: blacksheep-bot
  *
  * Night Strut theme, navigation and Mermaid support added in session
@@ -20,7 +20,7 @@ const BASE = "/catwalk/";
 // The versioned build (scripts/build-versioned-docs.ts) overrides base per version.
 export default defineConfig({
   title: "catwalk",
-  description: "A branching conversation graph for Claude Code and GitHub Copilot CLI.",
+  description: "Conversation graphs and commit rules for Claude Code and GitHub Copilot CLI.",
   base: BASE,
   cleanUrls: true,
   // The Night Strut theme is a night scene, so there is no light mode.
@@ -66,6 +66,7 @@ export default defineConfig({
           { text: "Prompt prefixes", link: "/reference/prompt-prefixes" },
           { text: "Navigation commands", link: "/reference/navigation-commands" },
           { text: "Files on disk", link: "/reference/files" },
+          { text: "Full command reference", link: "/reference" },
         ],
       },
       {
