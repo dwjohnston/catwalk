@@ -1,0 +1,16 @@
+{
+  "name": "catwalk",
+  "owner": {
+    "name": "dwjohnston"
+  },
+  "metadata": {
+    "description": "The catwalk plugin for Claude Code and GitHub Copilot CLI."
+  },
+  "plugins": [
+    {
+      "name": "catwalk",
+      "source": "./",
+      "description": "Hooks, a CLI and a skill for Claude Code and GitHub Copilot CLI."
+    }
+  ]
+}

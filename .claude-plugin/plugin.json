@@ -1,0 +1,10 @@
+{
+  "name": "catwalk",
+  "version": "0.0.0",
+  "description": "Hooks, a CLI and a skill for Claude Code and GitHub Copilot CLI.",
+  "author": {
+    "name": "dwjohnston"
+  },
+  "repository": "https://github.com/dwjohnston/catwalk",
+  "license": "MIT"
+}

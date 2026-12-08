@@ -1,15 +1,35 @@
 {
   "name": "catwalk",
-  "module": "index.ts",
+  "version": "0.0.0",
+  "description": "A plugin for Claude Code and GitHub Copilot CLI.",
   "type": "module",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dwjohnston/catwalk.git"
+  },
+  "license": "MIT",
   "scripts": {
+    "lint": "oxlint",
     "typecheck": "bun check",
+    "test": "bun test",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:build:versions": "bun scripts/build-versioned-docs.ts",
+    "docs:preview": "vitepress preview docs",
+    "changeset": "changeset",
+    "version": "changeset version && bun scripts/release.ts sync-plugin-version",
+    "versions:check": "bun scripts/release.ts check-versions",
     "skills:update": "bunx skills update -p -y $(jq -r '.skills | to_entries[] | select(.value.source == \"dwjohnston/agent-skills\") | .key' skills-lock.json)",
-    "skills:add": "bunx skills add dwjohnston/agent-skills",
+    "skills:add": "bunx skills add dwjohnston/agent-skills"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@changesets/cli": "^3.1.0",
+    "@changesets/get-release-plan": "^5.0.3",
+    "@types/bun": "latest",
+    "commander": "^15.1.0",
+    "oxlint": "^1.97.0",
+    "vitepress": "^2.0.0-alpha.21"
   },
   "peerDependencies": {
     "typescript": "^7"
