@@ -1,3 +1,5 @@
+@AGENTS.md
+
 Default to using Bun instead of Node.js.
 
 - Use `bun <file>` instead of `node <file>` or `ts-node <file>`
