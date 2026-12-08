@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -12,8 +12,11 @@
  *
  */
 
+import { graphColours } from "./palette.ts";
+
 // The conversation graph as static HTML with inline styles, ported from the
-// approved layout prototype ("Conversation graph layout, iteration 4").
+// approved layout prototype ("Conversation graph layout, iteration 4"), in
+// the Night Strut colours (palette.ts) in place of the prototype's.
 //
 // - One 12-column grid for the whole graph. Every block below the root is a
 //   subgrid, so every node spans whole root columns, but each block keeps its own
@@ -93,8 +96,10 @@ function allSecIds(s: LayoutState): string[] {
 }
 export const esc = (t: string) => String(t).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]!);
 
-// ---------------- palette: the drawing sits on its own white panel ----------------
-const K = { ink: "#14161a", mut: "#5b6168", line: "#9aa3a8", teal: "#0b5d63", tint: "#dcecec", stay: "#9ccfd1", amb: "#a15c00", ambbg: "#f8ecd9", dead: "#eceeef", red: "#b3261e", redbg: "#fdecea", white: "#ffffff" };
+// ---------------- palette: the drawing sits on its own Night Strut panel (palette.ts) ----------------
+// The keys keep the prototype's names, so this file still reads against it: `teal` is the focus colour, `amb` the stage colour, `white` a card.
+const C = graphColours;
+const K = { ink: C.ink, mut: C.muted, line: C.line, teal: C.focus, tint: C.focusTint, stay: C.stayTint, amb: C.stage, ambbg: C.stageTint, dead: C.dead, red: C.deleted, redbg: C.deletedTint, white: C.card, strip: C.strip, panel: C.panel };
 const FONT = "font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Inter,system-ui,sans-serif;";
 const pill = (t: string, bg: string, fg: string) => `<span style="display:inline-block;padding:0 6px;border-radius:9px;background:${bg};color:${fg};font-size:11px;font-weight:600;line-height:18px;white-space:nowrap">${t}</span>`;
 const txt = (s: LayoutState, id: string) => (s.text[id] ? `<div style="font-weight:400;margin-top:4px;overflow-wrap:anywhere">${s.text[id]}</div>` : "");
@@ -105,7 +110,7 @@ function badges(s: LayoutState, id: string) {
   if (s.focus === id) b += pill("* focus", K.teal, K.white);
   if (s.stay === id) b += pill("= stayed", K.teal, K.white);
   if (s.stg.includes(id)) b += pill("◆ staged", K.amb, K.white);
-  if (s.prev === id && s.focus !== id) b += pill("was *", K.white, K.teal).replace("background:#ffffff", `background:#ffffff;border:1px dashed ${K.teal}`);
+  if (s.prev === id && s.focus !== id) b += pill("was *", K.white, K.teal).replace(`background:${K.white}`, `background:${K.white};border:1px dashed ${K.teal}`);
   return b;
 }
 function hiddenNote(s: LayoutState, id: string) {
@@ -381,7 +386,7 @@ function tree(s: LayoutState, P: Set<string>): string {
         return `${a}/${a + G[b]!.S}`;
       });
       const [c5, s5] = R({ gc: sl, dp: P3((b) => (G[b]!.g[i]!.lane ? "none" : "flex")) });
-      strip = `<div${c5} style="${s5}flex-wrap:wrap;gap:4px;align-items:center;margin:0 3px 8px;padding:4px 6px;border:1px dashed ${K.line};border-radius:6px;background:#f6f7f8;font-size:11px;color:${K.mut};${FONT}">Also here: ${sib.map((x) => chip(s, x)).join("")}</div>`;
+      strip = `<div${c5} style="${s5}flex-wrap:wrap;gap:4px;align-items:center;margin:0 3px 8px;padding:4px 6px;border:1px dashed ${K.line};border-radius:6px;background:${K.strip};font-size:11px;color:${K.mut};${FONT}">Also here: ${sib.map((x) => chip(s, x)).join("")}</div>`;
     }
     const f = P3((b) => (G[b]!.x + G[b]!.S / 2 - G[b]!.blk[nb]!.st) / G[b]!.blk[nb]!.w);
     out += cell(1, strip + wrap(level(nb)), f, TEAL);
@@ -414,5 +419,5 @@ export function renderLayout(s: LayoutState): string {
   const stage = stg.length
     ? `<div style="margin-top:22px;border-top:2px solid ${K.amb};padding-top:10px"><div style="font-size:12px;font-weight:600;color:${K.amb};margin-bottom:8px">On stage</div><div style="${G12}gap:12px">${stg.map((id) => `<div style="grid-column:span ${12 / stg.length}">${stageCard(s, id)}</div>`).join("")}</div></div>`
     : "";
-  return `<style>${CSS}</style><div style="background:${K.white};color:${K.ink};border-radius:8px;padding:14px;${FONT}">${head}${treeHtml}${stage}</div>`;
+  return `<style>${CSS}</style><div style="background:${K.panel};color:${K.ink};border-radius:8px;padding:14px;${FONT}">${head}${treeHtml}${stage}</div>`;
 }

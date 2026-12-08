@@ -17,11 +17,11 @@ Humans: add your notes here
 
 - If the user asks for something that contradicts `HUMANS.md`, point out the conflict before acting.
 - Before releasing, tagging or publishing anything by hand, read `.github/workflows/release.yml` and `scripts/release.ts`. Releases come from merging the Changesets release PR, not from manual steps.
-- The docs theme's palette is in two places: `docs/.vitepress/theme/brand.ts` and `docs/.vitepress/theme/style.css`. Change both together, then run `bun run brand:images` to regenerate `docs/public/logo.svg` and `docs/public/night-strut.svg`. `docs/design/theme.md` explains the theme.
+- The docs theme's palette is in two places: `docs/.vitepress/theme/brand.ts` and `docs/.vitepress/theme/style.css`. Change both together, and `src/domain/layout/palette.ts` for the graph view, then run `bun run brand:images` to regenerate `docs/public/logo.svg` and `docs/public/night-strut.svg`. `docs/design/theme.md` explains the theme.
 
 ## Layout of the code
 
 - `src/domain/` is pure: no IO, no services. Put logic here and test it directly.
 - `src/app/` runs the hooks and the `/catwalk` command on the injected services in `src/app/deps.ts`.
-- `src/domain/layout/layout.ts` is a port of the approved layout prototype (`src/domain/layout/prototype/iteration4.js`). `layout.test.ts` checks the two draw every prototype scenario identically. Change the layout only when the maintainer approves a new prototype version: replace the prototype file with it, then make the tests pass.
+- `src/domain/layout/layout.ts` is a port of the approved layout prototype (`src/domain/layout/prototype/iteration4.js`). `layout.test.ts` checks the two draw every prototype scenario identically. Change the layout only when the maintainer approves a new prototype version: replace the prototype file with it, then make the tests pass. The graph is drawn in the Night Strut colours, not the prototype's: `layout.test.ts` maps each prototype colour to one in `palette.ts`.
 - Try the plugin end to end with `claude -p --plugin-dir <this repo>` in a scratch project.

@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -19,6 +19,7 @@ import { formatAddress } from "../address/address.ts";
 import { type Section, oneLine, walk, writeSections } from "../document/document.ts";
 import { type Graph, type Node, children, lineage, nodeOf, root, title } from "../graph/graph.ts";
 import { type LayoutState, type SecSpec, esc, renderLayout } from "../layout/layout.ts";
+import { graphColours } from "../layout/palette.ts";
 
 const num = (id: string) => Number(id.slice(1));
 
@@ -38,7 +39,7 @@ function secSpecs(list: Section[]): SecSpec[] {
 
 function cardText(g: Graph, n: Node): string {
   const writing = g.pending?.target === n.id && g.pending.op === "new";
-  const prompt = `<div style="color:#5b6168">› ${esc(oneLine(n.prompt, 90))}</div>`;
+  const prompt = `<div style="color:${graphColours.muted}">› ${esc(oneLine(n.prompt, 90))}</div>`;
   const reply = writing ? "<i>writing…</i>" : esc(oneLine(n.doc.preamble, 140));
   return prompt + (reply ? `<div>${reply}</div>` : "");
 }
@@ -66,7 +67,7 @@ export function layoutState(g: Graph): LayoutState | undefined {
       if (w.section.ghost !== undefined) s.st[id] = "x";
       else if (w.section.folded) s.st[id] = "c";
       const line = oneLine(w.section.body, 100);
-      s.text[id] = `${esc(w.section.heading)}${line ? `<div style="font-weight:400;color:#5b6168">${esc(line)}</div>` : ""}`;
+      s.text[id] = `${esc(w.section.heading)}${line ? `<div style="font-weight:400;color:${graphColours.muted}">${esc(line)}</div>` : ""}`;
     }
   }
   s.order = [...Object.keys(g.nodes), ...s.ghost].sort((a, b) => num(a) - num(b));

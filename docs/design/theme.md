@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLguyVCkUbTCPzphcYQ
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -80,14 +80,18 @@ A 4 × 4 floor seen from above, with four tiles lit on a diagonal from bottom le
 | `docs/.vitepress/theme/style.css` | The same palette as CSS custom properties, and the overrides for VitePress. |
 | `docs/.vitepress/theme/components/NightStrutHero.vue` | The home page hero, with its copy in `docs/index.md`. |
 | `scripts/brand-images.ts` | Generates `docs/public/logo.svg` and `docs/public/night-strut.svg` from `brand.ts`. |
+| `src/domain/layout/palette.ts` | The graph view's colours in `conversation.md`, taken from this palette. |
 
-After changing the palette, update `brand.ts` and `style.css` together, then run:
+After changing the palette, update `brand.ts`, `style.css` and `src/domain/layout/palette.ts` together (a test fails if `palette.ts` drifts from `brand.ts`), then run:
 
 ```bash
 bun run brand:images
 ```
 
+## The graph view
+
+The conversation graph in `conversation.md` uses the same palette, on a Night panel. Cards are Pavement with Blush text. The focus and the branch to it are Mint. Staged nodes are Lavender, not the amber of the approved prototype, since the theme has no yellow. What a delete removes is Flamingo, and dead ends sink to Night, raised. The tints are those colours laid over Pavement, as solid hex.
+
 ## Open questions
 
-- **The graph view's colours.** The approved layout for `conversation.md` marks the focus in teal, which fits Mint, but marks staged nodes in amber, which is the yellow this theme avoids. Should staged nodes move to Flamingo or Lavender, or does the graph view keep its own palette?
 - **A light mode.** Night Strut is a night scene, so the docs are dark only. Add a light variant only if someone asks for it.
