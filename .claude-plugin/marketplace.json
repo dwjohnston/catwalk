@@ -7,7 +7,7 @@
     {
       "name": "catwalk",
       "source": "./",
-      "description": "Hooks, a CLI and a skill for Claude Code and GitHub Copilot CLI."
+      "description": "Agent modes for Claude Code and GitHub Copilot CLI: never or always commit, and replies in a branching conversation graph."
     }
   ]
 }

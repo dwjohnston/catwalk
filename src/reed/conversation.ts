@@ -247,16 +247,22 @@ export async function onStop(svc: Services, root: string, lastMessage: string, s
       return {};
     }
   } else if (!stopHookActive) {
+    // Keep what was said: if the agent answers only in chat again, this is the answer.
+    if (msg) {
+      pend.said = msg;
+      await saveGraph(svc, root, g);
+    }
     return {
       block: `Reed conversation mode: write your reply into ${p.draft}, not in the chat. The chat is not kept. Put the whole answer in that file now, then end with a one-line chat message.`,
     };
-  } else if (msg) {
-    // Sent back once already: keep what was said rather than lose it.
+  } else if (msg || pend.said) {
+    // Sent back once already: keep everything said in chat rather than lose it.
+    const said = [...new Set([pend.said, msg].filter((x): x is string => !!x))].join("\n\n");
     if (pend.op === "new") {
-      await ingest(svc, root, g, draftHeader(pend) + msg);
+      await ingest(svc, root, g, draftHeader(pend) + said);
     } else {
       const ex = g.nodes[pend.target] as Exchange;
-      ex.chat = msg;
+      ex.chat = said;
       delete g.pending;
       await saveGraph(svc, root, g, { op: "chat-only", id: ex.id });
     }

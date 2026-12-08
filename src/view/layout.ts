@@ -116,7 +116,8 @@ class Tree {
     const s = this.status(id);
     if (s === "deleted" || s === "dead" || s === "superseded") return 0.6;
     const k = this.vkids(id);
-    return k.length ? k.reduce((a, c) => a + this.weight(c), 0) : 1;
+    // A live node is at least one leaf wide, even when everything under it is dead.
+    return k.length ? Math.max(1, k.reduce((a, c) => a + this.weight(c), 0)) : 1;
   }
 }
 
@@ -141,7 +142,8 @@ function badges(t: Tree, id: string): string {
 function hiddenNote(t: Tree, id: string): string {
   const d = t.desc(id).filter((x) => t.status(x) !== "deleted");
   const nodes = d.filter((x) => t.nodes.has(x));
-  let s = nodes.length ? `${nodes.length} hidden` : d.length ? `${d.length} hidden` : "";
+  // Replies hidden below it; its own sections are not counted.
+  let s = nodes.length ? `${nodes.length} hidden` : "";
   const onStage = d.filter((x) => t.staged.includes(x));
   if (onStage.length) s += (s ? " · " : "") + onStage.join(", ") + " on stage";
   if (t.m.focus && d.includes(t.m.focus)) s += " · focus on stage";
@@ -192,7 +194,7 @@ function body(t: Tree, n: ViewNode): string {
 function card(t: Tree, id: string): string {
   const m = t.m, n = t.nodes.get(id)!, k = t.status(id), f = m.focus === id, on = t.path.has(id);
   const stg = t.staged.includes(id), stay = m.stayed === id, prev = m.prev === id && !f;
-  const base = `box-sizing:border-box;width:100%;margin:0 auto;border-radius:6px;color:${K.ink};${FONT}font-size:13px;line-height:1.35;`;
+  const base = `box-sizing:border-box;width:100%;margin:0 auto;border-radius:6px;overflow-wrap:anywhere;color:${K.ink};${FONT}font-size:13px;line-height:1.35;`;
   const opt = n.kind === "option";
   const title = opt ? `${esc(id)} <span style="font-weight:400;font-size:11px;text-transform:uppercase;color:${K.amb}">option</span> ${esc(trunc(n.prompt ?? "", 50))}` : esc(id);
   if (k === "deleted") return `<div id="${esc(id)}" style="${base}max-width:170px;border:1.5px dashed ${K.red};background:${K.redbg};color:${K.red};padding:3px 8px">− ${esc(id)} · deleted</div>`;

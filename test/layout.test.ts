@@ -168,6 +168,21 @@ describe("spans", () => {
   });
 });
 
+test("a live node whose only reply is dead still gets a full leaf of width", () => {
+  const m: ViewModel = {
+    nodes: [
+      { id: "A", parent: null, kind: "exchange" },
+      { id: "B", parent: "A", kind: "exchange" },
+      { id: "X", parent: "B", kind: "exchange", status: "dead" },
+      { id: "C", parent: "A", kind: "exchange" },
+    ],
+    focus: "C",
+  };
+  // B keeps a leaf's share (C, on the active branch, gets the usual double share)
+  // instead of shrinking to a dead stub's width.
+  expect(renderGraph(m)).toContain("grid-column:1/5;");
+});
+
 test("more than 12 children get a column each", () => {
   const kids = Array.from({ length: 14 }, (_, i) => `K${i}`);
   const m: ViewModel = {

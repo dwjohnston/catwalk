@@ -70,7 +70,7 @@ function excerpt(body: string): string[] {
   const out: string[] = [];
   for (const { line, fence } of unfenced(body)) {
     if (!fence && /^#{1,6}\s/.test(line)) break;
-    const l = line.replace(/^[-*>]\s+|[*_`]/g, "").trim();
+    const l = line.replace(/^[-*>]\s+|\*\*|`/g, "").trim();
     if (l && !fence && !l.startsWith("<!--") && !/^\|?[-:| ]+\|?$/.test(l)) out.push(l);
     if (out.length >= 3) break;
   }

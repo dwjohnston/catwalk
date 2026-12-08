@@ -1,7 +1,7 @@
 {
   "name": "catwalk",
   "version": "0.0.0",
-  "description": "Hooks, a CLI and a skill for Claude Code and GitHub Copilot CLI.",
+  "description": "Agent modes for Claude Code and GitHub Copilot CLI: never or always commit, and replies in a branching conversation graph.",
   "author": {
     "name": "David Johnston"
   },

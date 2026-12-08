@@ -67,7 +67,14 @@ export type Option = {
 
 export type GraphNode = Exchange | Option;
 
-export type Pending = { op: "new" | "revise"; target: string; draftHash: string; prompt: string };
+export type Pending = {
+  op: "new" | "revise";
+  target: string;
+  draftHash: string;
+  prompt: string;
+  /** What the agent said in chat when its turn was sent back for skipping the draft. */
+  said?: string;
+};
 
 export type Graph = {
   name: string;

@@ -20,6 +20,11 @@ export default defineConfig({
   base: "/catwalk/",
   cleanUrls: true,
   themeConfig: {
+    sidebar: [
+      { text: "Install", link: "/" },
+      { text: "Modes", link: "/modes" },
+      { text: "reed conversation", link: "/reed" },
+    ],
     socialLinks: [{ icon: "github", link: "https://github.com/dwjohnston/catwalk" }],
   },
 });

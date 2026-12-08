@@ -243,6 +243,15 @@ describe("reed conversation", () => {
     expect(ex(await graph(), "n1").body).toContain("long answer in chat");
   });
 
+  test("a chat-only answer is kept even when the agent's second message only explains itself", async () => {
+    await prompt("hello");
+    expect((await stop("The answer is 42."))?.decision).toBe("block");
+    expect(await stop("I left the draft alone, as you asked.", true)).toBeUndefined();
+    const body = ex(await graph(), "n1").body;
+    expect(body).toContain("The answer is 42.");
+    expect(body).toContain("I left the draft alone");
+  });
+
   test("a long chat reply next to a written draft is kept on the node", async () => {
     await prompt("hello");
     await write(draft(), "short\n");
