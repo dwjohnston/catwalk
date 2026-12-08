@@ -16,3 +16,6 @@ declare module "*.vue" {
   const component: DefineComponent;
   export default component;
 }
+
+// Stylesheets the theme imports for their side effects (style.css, the Righteous font).
+declare module "*.css";
