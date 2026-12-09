@@ -122,7 +122,7 @@ function look(s: LayoutState, id: string, P: Set<string>): Look {
 }
 const LOOK: Record<Look, { border: string; bg: string; glow: string; tile: string; tileInk: string; tileGlow: string; tileBorder?: string }> = {
   stay: { border: `2px solid ${C.stay}`, bg: C.stayTint, glow: `0 0 22px ${C.stayGlow}`, tile: C.stay, tileInk: C.onAccent, tileGlow: `0 0 12px ${C.stayGlow}` },
-  focus: { border: `2px solid ${C.focus}`, bg: C.focusTint, glow: `0 0 0 1px ${C.focusGlow},0 0 22px ${C.focusGlow}`, tile: C.focus, tileInk: C.onAccent, tileGlow: `0 0 12px ${C.focus}` },
+  focus: { border: `2px solid ${C.focus}`, bg: C.focusTint, glow: `0 0 0 1px ${C.focusGlow},0 0 22px ${C.focusGlow}`, tile: C.focus, tileInk: C.onAccent, tileGlow: "none" },
   staged: { border: `2px solid ${C.stage}`, bg: C.card, glow: "none", tile: C.stage, tileInk: C.onAccent, tileGlow: "none" },
   branch: { border: `1.5px solid ${C.branchBorder}`, bg: C.focusTint, glow: "none", tile: "transparent", tileInk: C.focus, tileGlow: `0 0 4px ${C.branchGlow}`, tileBorder: `1px solid ${C.focus}` },
   plain: { border: `1px solid ${C.line}`, bg: C.card, glow: "none", tile: C.strip, tileInk: C.ink, tileGlow: "none" },
