@@ -43,17 +43,40 @@ function secSpecs(list: Section[]): SecSpec[] {
   });
 }
 
+/** Titles longer than this are cut, and the whole prompt goes in a "Full prompt" fold in the card. */
+const TITLE_MAX = 120;
+
+/**
+ * A prompt's title: its first line, cut to TITLE_MAX. A slash command a host expanded (a skill's
+ * whole text, wrapped in `<command-name>` and `<command-args>`) is titled as it was typed.
+ */
+export function promptTitle(prompt: string): string {
+  const p = prompt.trim();
+  const cmd = /<command-name>\s*([^<]*?)\s*<\/command-name>/.exec(p)?.[1];
+  const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(p)?.[1]?.trim();
+  const line = cmd ? [cmd.startsWith("/") ? cmd : `/${cmd}`, args].filter(Boolean).join(" ") : p.split("\n")[0]!.trim();
+  const flat = line.replace(/\s+/g, " ");
+  return flat.length > TITLE_MAX ? `${flat.slice(0, TITLE_MAX - 1)}…` : flat;
+}
+
 /** A card's title is the prompt it answers; its reply is the body. */
 function nodeTitle(n: Node): string {
   const prompt = n.prompt.trim();
-  const t = prompt ? esc(prompt).replace(/\n+/g, "<br>") : esc(title(n));
+  const t = esc(prompt ? promptTitle(prompt) : title(n));
   return n.rev ? `${t} <span style="font-family:inherit;font-size:11px;color:${graphColours.muted}">· rev ${n.rev}</span>` : t;
 }
 
+/** The whole prompt, folded, when the title doesn't show all of it. */
+function fullPrompt(n: Node): string {
+  const prompt = n.prompt.trim();
+  if (!prompt || prompt === promptTitle(prompt)) return "";
+  return `<details><summary>Full prompt</summary><pre>${esc(prompt).replace(/\n/g, "&#10;")}</pre></details>`;
+}
+
 function nodeText(g: Graph, n: Node): string {
-  if (g.pending?.target === n.id && g.pending.op === "new") return "<p><i>writing…</i></p>";
+  if (g.pending?.target === n.id && g.pending.op === "new") return `${fullPrompt(n)}<p><i>writing…</i></p>`;
   const chat = n.chat ? `<details><summary>Also said in the chat</summary>${inlineHtml(n.chat)}</details>` : "";
-  return inlineHtml(n.doc.preamble) + chat;
+  return fullPrompt(n) + inlineHtml(n.doc.preamble) + chat;
 }
 
 export function layoutState(g: Graph): LayoutState | undefined {
