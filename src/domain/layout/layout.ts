@@ -121,12 +121,12 @@ function look(s: LayoutState, id: string, P: Set<string>): Look {
   if (s.prev === id) return "was";
   return P.has(id) ? "branch" : "plain";
 }
-const LOOK: Record<Look, { border: string; bg: string; glow: string; tile: string; tileInk: string; tileGlow: string }> = {
+const LOOK: Record<Look, { border: string; bg: string; glow: string; tile: string; tileInk: string; tileGlow: string; tileBorder?: string }> = {
   stay: { border: `2px solid ${C.stay}`, bg: C.stayTint, glow: `0 0 22px ${C.stayGlow}`, tile: C.stay, tileInk: C.onAccent, tileGlow: `0 0 12px ${C.stayGlow}` },
   focus: { border: `2px solid ${C.focus}`, bg: C.focusTint, glow: `0 0 0 1px ${C.focusGlow},0 0 22px ${C.focusGlow}`, tile: C.focus, tileInk: C.onAccent, tileGlow: `0 0 12px ${C.focus}` },
   staged: { border: `2px solid ${C.stage}`, bg: C.card, glow: "none", tile: C.stage, tileInk: C.onAccent, tileGlow: "none" },
   was: { border: `1.5px dashed ${C.focus}`, bg: C.card, glow: "none", tile: C.strip, tileInk: C.ink, tileGlow: "none" },
-  branch: { border: `1.5px solid ${C.focus}`, bg: C.focusTint, glow: "none", tile: C.focus, tileInk: C.onAccent, tileGlow: `0 0 6px ${C.focusGlow}` },
+  branch: { border: `1.5px solid ${C.focus}`, bg: C.focusTint, glow: "none", tile: "transparent", tileInk: C.focus, tileGlow: "none", tileBorder: `3px solid ${C.focus}` },
   plain: { border: `1px solid ${C.line}`, bg: C.card, glow: "none", tile: C.strip, tileInk: C.ink, tileGlow: "none" },
 };
 
@@ -141,7 +141,7 @@ function badges(s: LayoutState, id: string) {
 }
 const tile = (id: string, l: Look, extra = "") => {
   const v = LOOK[l];
-  return `<span style="flex:none;display:inline-grid;place-items:center;box-sizing:border-box;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:${v.tile};color:${v.tileInk};box-shadow:${v.tileGlow};${DISPLAY}font-size:12px;line-height:1;white-space:nowrap;${extra}">${id}</span>`;
+  return `<span style="flex:none;display:inline-grid;place-items:center;box-sizing:border-box;min-width:22px;height:${v.tileBorder ? 20 : 22}px;padding:0 6px;border-radius:999px;background:${v.tile};color:${v.tileInk};box-shadow:${v.tileGlow};${v.tileBorder ? `border:${v.tileBorder};` : ""}${DISPLAY}font-size:12px;line-height:1;white-space:nowrap;${extra}">${id}</span>`;
 };
 function hiddenNote(s: LayoutState, id: string) {
   const d = desc(s, id);
