@@ -205,9 +205,10 @@ export function format(event: string, r: Result, host: Host): Output {
       : { permissionDecision: "deny", permissionDecisionReason: r.deny };
   }
   if (r.block) {
-    // A blocked prompt in Claude Code: show the reason without echoing the prompt back.
+    // A blocked prompt in Claude Code: show the reason, coloured and after a blank
+    // line, without echoing the prompt back.
     return event === "UserPromptSubmit" && host === "claude"
-      ? { decision: "block", reason: colourMessage(r.block), suppressOriginalPrompt: true }
+      ? { decision: "block", reason: `\n${colourMessage(r.block)}`, suppressOriginalPrompt: true }
       : { decision: "block", reason: r.block };
   }
   if (r.context) {
