@@ -104,7 +104,11 @@ test("branching, revising a section, and navigation with no model turn", async (
   const dead = await t.prompt(":dead n2");
   expect(reason(dead)).toContain("n2 marked dead");
   expect(reason(await t.prompt(":map"))).toContain("· n2 A2.  [✕ dead]");
-  expect(reason(await t.prompt(":stage n2 n3 n1 n1.1"))).toContain("refused");
+  expect(reason(await t.prompt(":stage n2 n3 n1 n1.1"))).toContain("⚠️⚠️⚠️ refused: ");
+  // a prefixed prompt while staying is refused, with the warning
+  await t.prompt(":stay n3");
+  expect(reason(await t.prompt("@n1 q4"))).toContain("catwalk: ⚠️⚠️⚠️ refused: ");
+  expect(reason(await t.prompt(":unstay"))).not.toContain("⚠️");
 });
 
 test("a reply given only in the chat is sent back once, then kept", async () => {

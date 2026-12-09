@@ -120,6 +120,9 @@ async function settle(d: Deps, c: Conv): Promise<void> {
 // Prompts and commands
 // ---------------------------------------------------------------------------
 
+/** Starts the message for a prompt or command catwalk refused, so it stands out. */
+export const REFUSED = "⚠️⚠️⚠️ refused: ";
+
 export type PromptResult = { block?: string; context?: string };
 
 function runCommand(c: Conv, name: string, args: string[], at: string): G.Outcome {
@@ -181,14 +184,14 @@ export async function onPrompt(d: Deps, root: string, prompt: string): Promise<P
     const r = runCommand(c, parsed.name, parsed.args, at);
     done();
     await saveConv(d, root, c, r.ok ? { op: parsed.name, args: parsed.args } : undefined);
-    return { block: `catwalk: ${r.ok ? "" : "refused: "}${r.msg}\nView: ${view}` };
+    return { block: `catwalk: ${r.ok ? "" : REFUSED}${r.msg}\nView: ${view}` };
   }
 
   const r = route(c.g, parsed);
   done();
   if (r.kind === "refused" || r.kind === "moved") {
     await saveConv(d, root, c, r.kind === "moved" ? { op: "focus", id: c.g.focus } : undefined);
-    return { block: `catwalk: ${r.kind === "refused" ? "refused: " : ""}${r.msg}\nView: ${view}` };
+    return { block: `catwalk: ${r.kind === "refused" ? REFUSED : ""}${r.msg}\nView: ${view}` };
   }
   if (r.kind === "new") {
     const n = G.newNode(c.g, r.parent, r.text, at);
