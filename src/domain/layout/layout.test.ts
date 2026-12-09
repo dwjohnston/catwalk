@@ -62,12 +62,18 @@ function maskCards(html: string): string {
   return out + html.slice(from);
 }
 
+/** The prototype's teal branch line is drawn in the dimmer branch border colour, not the focus colour. */
+const BRANCH_LINE = "3px solid #0b5d63";
+
 const ref = (s: unknown) =>
-  maskCards(refTree(s)).replace(/#[0-9a-f]{6}\b/g, (hex) => {
-    const to = recolour[hex];
-    if (!to) throw new Error(`The prototype uses ${hex} outside its cards, which has no Electric Blue colour`);
-    return to;
-  });
+  maskCards(refTree(s))
+    .replaceAll(BRANCH_LINE, "3px solid BRANCH")
+    .replace(/#[0-9a-f]{6}\b/g, (hex) => {
+      const to = recolour[hex];
+      if (!to) throw new Error(`The prototype uses ${hex} outside its cards, which has no Electric Blue colour`);
+      return to;
+    })
+    .replaceAll("3px solid BRANCH", `3px solid ${C.branchBorder}`);
 const ours = (s: LayoutState) => maskCards(renderTree(s));
 
 for (const sc of scenarios) {

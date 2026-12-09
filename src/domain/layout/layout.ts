@@ -302,7 +302,7 @@ const fr = (f: number) => {
   f = r3(Math.min(0.999, Math.max(0.001, f)));
   return `${f}fr ${r3(1 - f)}fr`;
 };
-const LINE = `1.5px solid ${K.line}`, TEAL = `3px solid ${K.teal}`;
+const LINE = `1.5px solid ${K.line}`, TEAL = `3px solid ${C.branchBorder}`;
 const isDead = (s: LayoutState, k: string) => s.st[k] === "d" || s.ghost.has(k);
 const tick = (edge: "l" | "r", i: number) => `linear-gradient(${K.line},${K.line}) no-repeat ${edge === "l" ? "0" : "100%"} ${i ? 30 : 22}px / 8px 1.5px`;
 
