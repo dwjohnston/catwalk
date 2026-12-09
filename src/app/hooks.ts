@@ -22,6 +22,7 @@
 // Does nothing in a project until catwalk is turned on there, so it is safe to
 // install everywhere.
 import { resolve, sep } from "node:path";
+import { colourMessage } from "../domain/ansi.ts";
 import { commitAlwaysBlock, commitNeverDeny } from "./commit.ts";
 import { runCatwalk } from "./commands.ts";
 import * as conv from "./conversation.ts";
@@ -206,7 +207,7 @@ export function format(event: string, r: Result, host: Host): Output {
   if (r.block) {
     // A blocked prompt in Claude Code: show the reason without echoing the prompt back.
     return event === "UserPromptSubmit" && host === "claude"
-      ? { decision: "block", reason: r.block, suppressOriginalPrompt: true }
+      ? { decision: "block", reason: colourMessage(r.block), suppressOriginalPrompt: true }
       : { decision: "block", reason: r.block };
   }
   if (r.context) {

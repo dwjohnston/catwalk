@@ -40,7 +40,8 @@ function setup() {
   return { d, fs, git, hook, prompt, writeDraft, reviseDraft, stop, graph, view };
 }
 
-const reason = (o: Output) => String((o as { reason?: string })?.reason ?? "");
+// Claude Code reasons are coloured; compare the plain text.
+const reason = (o: Output) => String((o as { reason?: string })?.reason ?? "").replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"), "");
 const context = (o: Output) => String(((o as { hookSpecificOutput?: { additionalContext?: string } })?.hookSpecificOutput?.additionalContext) ?? "");
 
 test("hooks do nothing in a project where catwalk was never turned on", async () => {
