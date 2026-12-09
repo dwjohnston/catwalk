@@ -30,7 +30,7 @@ Commands take [addresses](/guide/concepts#address): a node `n4`, a section `n4.2
 | `:extract` | sections in one node, then `@<node>` | Pulls sections out into a new node under `<node>`. | Sections only |
 | `:fold` | a range or a set | Folds nodes away, but keeps them alive. | Yes |
 | `:stage` | a set of up to 3, or nothing | Puts nodes on stage, or clears it. | No |
-| `:stay` | a node or section | Revises it with every prompt, until `:unstay`. | Yes |
+| `:stay` | a node or section, or nothing for the focus | Revises it with every prompt, until `:unstay`. | Yes |
 | `:unstay` | | Ends the stay. | |
 | `:end` | | Ends the active branch. | |
 | `:active` | | Sets the active branch. | |
@@ -112,7 +112,7 @@ Puts `n3` and `n7` on stage: they're drawn side by side at full size under **On 
 :stay n4.2
 ```
 
-Every prompt now revises section `n4.2`, so you can iterate on it without typing `@n4.2=` each time. `:unstay` ends the stay, and prompts go back to using their [prefixes](/reference/prompt-prefixes).
+Every prompt now revises section `n4.2`, so you can iterate on it without typing `@n4.2=` each time. A bare `:stay` stays on the focus. `:unstay` ends the stay, and prompts go back to using their [prefixes](/reference/prompt-prefixes).
 
 ## The active branch
 

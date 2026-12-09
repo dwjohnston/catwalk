@@ -85,7 +85,7 @@ The stage holds up to three nodes, drawn side by side at full size under **On st
 
 ## Stay
 
-`:stay n4` stays on a node or section: every prompt revises it, as if you'd typed `@n4= …`, until `:unstay`. Use it to iterate on one reply.
+`:stay n4` stays on a node or section: every prompt revises it, as if you'd typed `@n4= …`, until `:unstay`. Use it to iterate on one reply. A bare `:stay` stays on the focus.
 
 ## Deleted nodes
 

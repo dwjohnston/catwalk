@@ -132,7 +132,7 @@ export const HELP = [
   "| `:fold <range\\|set>` | Fold nodes or sections away. They stay alive. |",
   "| `:unfold <range\\|set>` | Unfold them. |",
   "| `:stage [up to 3 nodes]` | Put nodes on stage, below the graph. With none, clear the stage. |",
-  "| `:stay <node\\|section>` | Revise it with every prompt, until `:unstay`. |",
+  "| `:stay [node\\|section]` | Revise it with every prompt, until `:unstay`. Bare `:stay` stays on the focus. |",
   "| `:unstay` | End the stay. |",
   "| `:end` | End the active branch. |",
   "| `:active <node>` | Make the branch through `<node>` the active one. |",

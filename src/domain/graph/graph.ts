@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -438,9 +438,11 @@ export function stage(g: Graph, args: string[]): Outcome {
   return ok(`${r.nodes.join(", ")} on stage.`);
 }
 
+/** `:stay <node or section>`, or bare `:stay` for the focus. */
 export function stay(g: Graph, args: string[]): Outcome {
-  const a = args.length === 1 ? parseAddress(args[0]!) : undefined;
-  if (!a) return no("usage: :stay <node or section>, e.g. :stay n4 or :stay n4.2");
+  if (!args.length && !g.focus) return no("there's no focus to stay on. Use :stay <node or section>, e.g. :stay n4.");
+  const a = args.length === 0 ? parseAddress(g.focus!) : args.length === 1 ? parseAddress(args[0]!) : undefined;
+  if (!a) return no("usage: :stay [node or section], e.g. :stay n4 or :stay n4.2. Bare :stay stays on the focus.");
   const id = formatAddress(a);
   const f = setFocus(g, id);
   if (!f.ok) return f;

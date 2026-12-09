@@ -8,5 +8,6 @@ The conversation view is redrawn (issue #10):
 - Sections are a hanging outline, with their ids in a gutter, in place of boxes.
 - Replies aren't repeated below the graph.
 - The prompt prefixes and commands are a full table, folded away at the top.
+- A bare `:stay` stays on the focus.
 - What a delete removes is gone from the view at once.
 - catwalk mode's instructions to the agent are in `.catwalk/prompt.md`, written with the built-in ones when `.catwalk/` is set up, for the user to edit. `/catwalk prompt` says where it is; `/catwalk prompt reset` puts the built-in ones back.

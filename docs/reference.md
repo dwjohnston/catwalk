@@ -70,7 +70,7 @@ These run with no model turn.
 | `:unfold` | a range or a set | Unfolds them. | Yes |
 | `:stage` | a set of up to 3 | Puts the nodes on stage, replacing what was there. | No |
 | `:stage` | nothing | Clears the stage. | |
-| `:stay` | a node or section | Every prompt revises it until `:unstay`. | Yes |
+| `:stay` | a node or section, or nothing for the focus | Every prompt revises it until `:unstay`. | Yes |
 | `:unstay` | | Ends the stay. | |
 | `:end` | | Moves the focus to the end of the active branch: down from the focus, through the newest living reply each time. | |
 | `:active` | a node | Makes the branch through that node active: moves the focus to its end. | |

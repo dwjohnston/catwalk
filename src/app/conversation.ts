@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -154,7 +154,7 @@ export const HELP = `in catwalk mode, start a prompt with:
 commands (no model turn; addresses n4, n4.2, ranges n1..n5, sets n1 n3):
   :dead <set>  :alive <set>  :delete [--force] <range|set>  :splice <range|set>
   :squash <range>  :extract <sections> @<node>  :fold <range|set>  :unfold <range|set>
-  :stage [up to 3 nodes]  :stay <node|section>  :unstay  :end  :active <node>  :map`;
+  :stage [up to 3 nodes]  :stay [node|section]  :unstay  :end  :active <node>  :map`;
 
 function turnContext(root: string, c: Conv): string {
   const pend = c.g.pending!;
