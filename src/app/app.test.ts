@@ -237,7 +237,7 @@ test("new and switch conversations", async () => {
   expect((await run(":map")).out).toContain("empty");
 });
 
-test("the view: commands folded away at the top, each reply once, in its card", async () => {
+test("the view: commands folded away at the top, each reply in full in its card", async () => {
   const t = setup();
   await t.prompt("/catwalk on");
   await t.prompt("q1");
@@ -249,10 +249,15 @@ test("the view: commands folded away at the top, each reply once, in its card", 
   const v = await t.view();
   expect(v.indexOf("<details><summary>Prompt prefixes and commands")).toBeLessThan(v.indexOf("<style>"));
   for (const cmd of [":dead", ":alive", ":delete", ":splice", ":squash", ":extract", ":fold", ":unfold", ":stage", ":stay", ":unstay", ":end", ":active", ":map"]) expect(v).toContain(`\`${cmd}`);
-  // every section's whole text is in the card, and nothing is repeated below the graph
+  // every section's whole text is in the card, and nothing is repeated below the graph:
   expect(v).toContain("<p>A second paragraph.</p>");
-  expect(v.split("Second answer.").length).toBe(2);
-  expect(v.split("A second paragraph.").length).toBe(2);
+  expect(v.split("Second answer.").length).toBe(3);
+  // the full-screen popover holds the card a second time, untruncated
+  expect(v.split("A second paragraph.").length).toBe(3);
+  expect(v).toContain('popovertarget="cw-fs-n1"');
+  expect(v).toContain('<div id="cw-fs-n1" class="cw-pop" popover>');
+  // section titles are bold
+  expect(v).toMatch(/font-weight:700;font-size:12.5px;line-height:1.25">Part</);
 });
 
 test("what a delete removes is gone from the view at once", async () => {

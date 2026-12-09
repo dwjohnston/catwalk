@@ -169,7 +169,7 @@ function sec(s: LayoutState, full: string, o: SecSpec, P: Set<string>, top: bool
   const accent = l === "stay" ? C.stay : l === "staged" ? C.stage : C.focus;
   const box = `position:relative;padding-left:46px;font-size:12.5px;${top ? `margin-top:10px;padding-top:8px;border-top:1px solid ${C.line};` : "margin-top:7px;"}${lit ? `background:${LOOK[l].bg};border-radius:6px;box-shadow:inset 2px 0 0 ${accent};padding-bottom:4px;padding-right:4px;` : ""}`;
   const sid = `<span style="position:absolute;left:${lit ? 6 : 0}px;width:40px;font-size:11px;line-height:1.6;color:${l === "plain" ? C.muted : accent};font-variant-numeric:tabular-nums;${l === "plain" ? "" : "font-weight:600;"}">${full}</span>`;
-  const head = (mark: string, extra: string) => `<div style="display:flex;gap:6px;align-items:baseline;flex-wrap:wrap">${sid}<span style="${DISPLAY}font-size:12.5px;line-height:1.25">${mark}${s.title[full] ?? ""}</span>${badges(s, full)}${extra}</div>`;
+  const head = (mark: string, extra: string) => `<div style="display:flex;gap:6px;align-items:baseline;flex-wrap:wrap">${sid}<span style="${DISPLAY}font-weight:700;font-size:12.5px;line-height:1.25">${mark}${s.title[full] ?? ""}</span>${badges(s, full)}${extra}</div>`;
   if (k === "d") return `<div style="${box}color:${C.muted}">${head("✕ ", muted("dead end"))}</div>`;
   if (k === "c") {
     const n = allSecIds(s).filter((x) => x.startsWith(full + ".") && s.st[x] !== "x").length;
@@ -204,26 +204,42 @@ function card(s: LayoutState, id: string, P: Set<string>): string {
 }
 
 /** The whole reply: tile and title, state pills under the title, then the reply and its sections. */
-function fullCard(s: LayoutState, id: string, l: Look, P: Set<string>, ring = ""): string {
+function fullCard(s: LayoutState, id: string, l: Look, P: Set<string>): string {
+  return cardBox(s, id, l, P, true);
+}
+
+/**
+ * A full card. In the graph it carries a ⤢ button that opens the same card, untruncated, in a
+ * popover over the page: `popovertarget` needs no script, and works in VS Code's markdown preview.
+ */
+function cardBox(s: LayoutState, id: string, l: Look, P: Set<string>, inGraph: boolean): string {
   const v = LOOK[l];
   const b = badges(s, id);
   const secs = (s.secs[id] ?? []).map((c) => sec(s, `${id}.${c.id}`, c, P, true)).join("");
   const text = s.text[id] ?? "";
-  return `<div style="${capsule}display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:start;border:${v.border};border-radius:16px;background:${v.bg};box-shadow:${ring || v.glow};padding:12px 14px 12px 12px">`
-    + `${tile(id, l, "grid-column:1;grid-row:1;align-self:center")}<div style="grid-column:2;grid-row:1;align-self:center">${ttl(s, id)}</div>`
+  const pop = `cw-fs-${id}`;
+  const fs = inGraph
+    ? `<button class="cw-fsb" type="button" popovertarget="${pop}" aria-label="Show ${id} full screen" title="Full screen">⤢</button>`
+      + `<div id="${pop}" class="cw-pop" popover><button class="cw-close" type="button" popovertarget="${pop}" popovertargetaction="hide">Close</button>${cardBox(s, id, l, P, false)}</div>`
+    : "";
+  return `<div style="${capsule}position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:start;border:${v.border};border-radius:16px;background:${v.bg};box-shadow:${v.glow};padding:12px 14px 12px 12px">`
+    + `${fs}${tile(id, l, "grid-column:1;grid-row:1;align-self:center")}<div style="grid-column:2;grid-row:1;align-self:center;${inGraph ? "padding-right:26px" : ""}">${ttl(s, id)}</div>`
     + (b ? `<div style="grid-column:2;display:flex;gap:4px;flex-wrap:wrap;margin:5px 0 1px">${b}</div>` : "")
-    + `<div style="grid-column:2;min-width:0">${bodyHtml(text, (s.size[id] ?? 0) > LONG_BODY)}${secs}</div></div>`;
+    + `<div style="grid-column:2;min-width:0">${bodyHtml(text, inGraph && (s.size[id] ?? 0) > LONG_BODY)}${secs}</div></div>`;
 }
 
 /** Styles for the markdown inside cards, and the long-body toggle (`:has()` lifts the fade while it is open: no script). */
 const CARD_CSS = [
   `.cw-body>:first-child{margin-top:6px}.cw-body p,.cw-body ul,.cw-body ol{margin:6px 0 0}.cw-body ul,.cw-body ol{padding-left:18px}.cw-body li{margin-top:2px}.cw-body li::marker{color:${C.focus}}`,
-  `.cw-body h1,.cw-body h2,.cw-body h3,.cw-body h4,.cw-body h5,.cw-body h6{${DISPLAY}font-size:12.5px;line-height:1.25;margin:10px 0 0}`,
+  `.cw-body h1,.cw-body h2,.cw-body h3,.cw-body h4,.cw-body h5,.cw-body h6{${DISPLAY}font-weight:700;font-size:12.5px;line-height:1.25;margin:10px 0 0}`,
   `.cw-body pre{margin:6px 0 0;padding:6px 8px;border-radius:4px;background:${C.code};color:${C.codeInk};font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}`,
   `.cw-body code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}.cw-body :not(pre)>code{background:${C.code};color:${C.codeInk};padding:0 3px;border-radius:3px}`,
   `.cw-body table{border-collapse:collapse;width:100%;font-size:12px;margin-top:6px;display:block;overflow-x:auto}.cw-body th{text-align:left;font-weight:600;color:${C.muted};border-bottom:1px solid ${C.line};padding:3px 12px 3px 0}.cw-body td{border-bottom:1px solid ${C.line};padding:3px 12px 3px 0;vertical-align:top}.cw-body tr:last-child td{border-bottom:0}`,
   `.cw-body a{color:${C.focus}}.cw-body img{max-width:100%;height:auto;border-radius:4px}.cw-body blockquote{margin:6px 0 0;padding-left:10px;border-left:2px solid ${C.line};color:${C.muted}}`,
   `.cw-trunc{max-height:380px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}.cw-trunc:has(+ .cw-more[open]){max-height:none;-webkit-mask-image:none;mask-image:none}`,
+  `.cw-fsb{position:absolute;top:8px;right:8px;display:inline-grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid transparent;border-radius:50%;background:transparent;color:${C.muted};font:14px/1 system-ui,sans-serif;cursor:pointer}.cw-fsb:hover{color:${C.ink};border-color:${C.line}}.cw-fsb:focus-visible{outline:2px solid ${C.focus};outline-offset:1px}`,
+  `.cw-pop{box-sizing:border-box;width:min(1100px,94vw);max-height:92vh;overflow:auto;margin:auto;padding:16px;border:1px solid ${C.line};border-radius:16px;background:${C.panel};color:${C.ink}}.cw-pop::backdrop{background:rgba(3,6,14,.72)}`,
+  `.cw-close{float:right;margin:0 0 8px 8px;min-height:32px;padding:0 14px;border:1px solid ${C.line};border-radius:999px;background:${C.card};color:${C.ink};font:600 12px system-ui,sans-serif;cursor:pointer}.cw-close:hover{border-color:${C.focus}}`,
   `.cw-more{margin-top:4px}.cw-more>summary{display:inline-flex;align-items:center;min-height:28px;list-style:none;cursor:pointer;font-size:12px;font-weight:600;color:${C.focus}}.cw-more>summary::-webkit-details-marker{display:none}.cw-more>summary:hover{text-decoration:underline}.cw-more .cw-open,.cw-more[open] .cw-closed{display:none}.cw-more[open] .cw-open{display:inline}`,
 ].join("");
 

@@ -39,7 +39,7 @@ catwalk keeps everything in a `.catwalk/` folder at the root of your project. Th
 **`conversation.md`** is the view. It has:
 
 - the prompt prefixes and commands, in a table folded away at the top;
-- the graph, drawn as one block of HTML, with the branch to the focus lit. Each card is titled with its prompt and holds the whole reply, sections and all. A long reply fades out under **Show the whole reply**. Only a folded node or section hides its text;
+- the graph, drawn as one block of HTML, with the branch to the focus lit. Each card is titled with its prompt and holds the whole reply, sections and all. A long reply fades out under **Show the whole reply**, and the ⤢ button opens the whole card full screen. Only a folded node or section hides its text;
 - **On stage**: up to three staged replies in full, side by side.
 
 Each reply appears once: nothing is repeated below the graph.

@@ -4,7 +4,7 @@
 
 The conversation view is redrawn (issue #10):
 
-- Each node is an Electric Blue capsule card, titled with its prompt, holding its whole reply. A long reply fades out under "Show the whole reply". Only folding hides text.
+- Each node is an Electric Blue capsule card, titled with its prompt, holding its whole reply. A long reply fades out under "Show the whole reply". Only folding hides text. The ⤢ button on a card opens it full screen, with no script. Section titles are bold.
 - Sections are a hanging outline, with their ids in a gutter, in place of boxes.
 - Replies aren't repeated below the graph.
 - The prompt prefixes and commands are a full table, folded away at the top.
