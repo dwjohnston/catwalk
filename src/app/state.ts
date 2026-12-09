@@ -17,7 +17,7 @@
 //   .catwalk/
 //     .gitignore                 `*`
 //     state.json                 { on, commit, conversation }
-//     prompt.md                  if there, replaces catwalk mode's built-in instructions
+//     prompt.md                  catwalk mode's instructions to the agent: written with the built-in ones, the user's to edit
 //     sessions/<id>.json         per session: what was injected, files edited this turn
 //     conversations/<name>/
 //       graph.json               the graph (written only by catwalk)
@@ -27,6 +27,7 @@
 //       events.jsonl             every operation, appended
 import { dirname, join, resolve } from "node:path";
 import type { Deps } from "./deps.ts";
+import { CATWALK_ON } from "./instructions.ts";
 
 export const DIR = ".catwalk";
 export const DEFAULT_CONVERSATION = "main";
@@ -36,7 +37,7 @@ export type State = {
   on: boolean;
   commit?: CommitAxis;
   conversation: string;
-  /** The user's own catwalk-mode instructions, from `.catwalk/prompt.md`. Not kept in state.json. */
+  /** catwalk mode's instructions to the agent, from `.catwalk/prompt.md`. Not kept in state.json. */
   prompt?: string;
 };
 
@@ -83,7 +84,11 @@ export const writeJson = (d: Deps, path: string, value: unknown) => d.fs.write(p
 export async function ensureDir(d: Deps, root: string): Promise<void> {
   const gi = join(catwalkDir(root), ".gitignore");
   if (!(await d.fs.exists(gi))) await d.fs.write(gi, "# catwalk's state: per person, never committed.\n*\n");
+  if (!(await d.fs.exists(promptPath(root)))) await writeBuiltInPrompt(d, root);
 }
+
+/** Write catwalk mode's built-in instructions to `.catwalk/prompt.md`, for the user to edit. */
+export const writeBuiltInPrompt = (d: Deps, root: string) => d.fs.write(promptPath(root), `${CATWALK_ON}\n`);
 
 export const promptPath = (root: string) => join(catwalkDir(root), "prompt.md");
 

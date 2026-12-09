@@ -9,4 +9,4 @@ The conversation view is redrawn (issue #10):
 - Replies aren't repeated below the graph.
 - The prompt prefixes and commands are a full table, folded away at the top.
 - What a delete removes is gone from the view at once.
-- `/catwalk prompt` creates `.catwalk/prompt.md`, which replaces catwalk mode's instructions to the agent. `/catwalk prompt reset` goes back to the built-in ones.
+- catwalk mode's instructions to the agent are in `.catwalk/prompt.md`, written with the built-in ones when `.catwalk/` is set up, for the user to edit. `/catwalk prompt` says where it is; `/catwalk prompt reset` puts the built-in ones back.
