@@ -19,6 +19,7 @@
 //   @n4 …      under n4                 @n4= …   revise n4 (@n4.2= … revises a section)
 //   ^ …        under the focus's parent ^^ …     under its grandparent
 //   @n4, ^     alone: only move the focus
+//   The n is optional: @4 is @n4.
 
 export type Parsed =
   | { kind: "command"; name: string; args: string[] }
@@ -38,8 +39,8 @@ export function parsePrompt(prompt: string): Parsed {
     return { kind: "command", name: cmd[1]!, args: rest ? rest.split(/\s+/) : [] };
   }
 
-  const at = /^@([nN]\d+(?:\.\d+)*)(=)?(?=\s|$)\s*([\s\S]*)$/.exec(p);
-  if (at) return { kind: "prompt", op: at[2] ? "revise" : "new", ref: at[1]!.toLowerCase(), up: 0, text: (at[3] ?? "").trim() };
+  const at = /^@[nN]?(\d+(?:\.\d+)*)(=)?(?=\s|$)\s*([\s\S]*)$/.exec(p);
+  if (at) return { kind: "prompt", op: at[2] ? "revise" : "new", ref: `n${at[1]!}`, up: 0, text: (at[3] ?? "").trim() };
 
   const up = /^(\^+)(?=\s|$)\s*([\s\S]*)$/.exec(p);
   if (up) return { kind: "prompt", op: "new", up: up[1]!.length, text: (up[2] ?? "").trim() };
