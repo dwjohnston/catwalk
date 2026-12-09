@@ -376,7 +376,6 @@ type Lv = { lk: string[]; rk: string[]; dk: string[] };
 type Gap = { L: number; R: number; D: number; lane: boolean };
 
 function tree(s: LayoutState, P: Set<string>): string {
-  // the active chain: root down to the deepest visible node on the focus's branch
   const chain = [s.root];
   for (;;) {
     const a = vkids(s, chain[chain.length - 1]!).find((k) => P.has(k));
@@ -389,97 +388,152 @@ function tree(s: LayoutState, P: Set<string>): string {
     // the spine always sits at the left: every living sibling goes in the right lane, in order
     return { lk: [], rk: ks.filter((x, j) => j !== ai && !isDead(s, x)), dk: ks.filter((x, j) => j !== ai && isDead(s, x)) };
   });
-  const G = P3((b) => {
-    const act = Math.min(12, CFG.act[b]!), mn = CFG.sib[b]!;
-    const g: Gap[] = lv.map((l) => ({ L: l.lk.length ? mn : 0, R: l.rk.length ? mn : 0, D: l.dk.length ? 1 : 0, lane: true }));
-    let used = act + g.reduce((a, x) => a + x.L + x.R + x.D, 0);
-    // not enough columns: the shallowest levels give up their lanes first
-    for (let i = 0; i < g.length && used > 12; i++) {
-      const x = g[i]!, n = x.L + x.R + x.D;
-      if (n) {
-        x.lane = false;
-        x.L = x.R = x.D = 0;
-        used -= n;
-      }
+  // how far down the chain a level's lanes reach: a lane's siblings stack, each as deep as its visible subtree
+  const deep = (id: string): number => 1 + Math.max(0, ...vkids(s, id).map(deep));
+  const reach = (i: number) => i + Math.max(...[lv[i]!.lk, lv[i]!.rk, lv[i]!.dk].map((l) => l.reduce((a, x) => a + deep(x), 0)));
+  // the chain splits into segments: one ends at the deepest node with a lane beside it, and below that the spine takes the whole width again
+  const segs: [number, number][] = [];
+  for (let a = 0; ;) {
+    let e = -1;
+    for (let i = a; i < k && (e < 0 || i < e); i++) {
+      const l = lv[i]!;
+      if (l.lk.length + l.rk.length + l.dk.length) e = Math.max(e, reach(i));
     }
-    // spare columns widen the most crowded lane, up to one spine width per sibling; the rest go to the spine
-    let slack = 12 - used;
-    while (slack > 0) {
-      let best: [Gap, "L" | "R"] | null = null, bv = -1;
-      g.forEach((x, i) => {
-        if (!x.lane) return;
-        ([["L", lv[i]!.lk.length], ["R", lv[i]!.rk.length]] as const).forEach(([sd, c]) => {
-          if (!c || x[sd] >= c * act) return;
-          const v = c / x[sd];
-          if (v > bv) {
-            bv = v;
-            best = [x, sd];
-          }
-        });
-      });
-      if (!best) break;
-      const [bx, bs] = best as [Gap, "L" | "R"];
-      bx[bs]++;
-      slack--;
+    if (e < 0 || e >= k) {
+      segs.push([a, k]);
+      break;
     }
-    const S = act + slack, x = 1 + g.reduce((a, v) => a + v.L, 0);
-    const blk: { st: number; w: number }[] = [];
-    let lb = 0, rb = 0;
-    for (let i = k; i >= 0; i--) {
-      if (i < k) {
-        lb += g[i]!.L;
-        rb += g[i]!.R + g[i]!.D;
-      }
-      blk[i] = { st: x - lb, w: S + lb + rb };
-    }
-    return { g, S, x, blk };
-  });
-  const level = (i: number): string => {
-    if (i === k) return offBlock(s, chain[k]!, P, P3((b) => G[b].S));
-    const l = lv[i]!, nb = i + 1;
-    const loc = (b: B, col: number) => col - G[b]!.blk[i]!.st + 1;
-    const spine = P3((b) => `${loc(b, G[b]!.x)}/${loc(b, G[b]!.x) + G[b]!.S}`);
-    const [cc, cs] = R({ gc: spine });
-    // the card takes its whole block: nothing else sits in row 1, so it spans the spine plus every lane below it
-    const top = `<div style="grid-column:1/-1;grid-row:1;padding:0 3px">${card(s, chain[i]!, P)}</div>`;
-    const stub = `<div${cc} style="${cs}grid-row:2;display:grid;grid-template-columns:1fr 1fr;height:12px"><div style="border-right:${TEAL}"></div><div></div></div>`;
-    // cells in order: left lane, active child, right lane, dead lane
-    const geo = P3((b) => {
-      const z = G[b]!, g = z.g[i]!, a = loc(b, z.blk[nb]!.st);
-      return [{ st: 1, w: g.L }, { st: a, w: z.blk[nb]!.w }, { st: a + z.blk[nb]!.w, w: g.R }, { st: a + z.blk[nb]!.w + g.R, w: g.D }];
-    });
-    const vis = P3((b) => geo[b].map((c) => c.w > 0));
-    const first = P3((b) => vis[b].indexOf(true)), last = P3((b) => vis[b].lastIndexOf(true));
-    const cell = (j: number, html: string, f: Tri<number>, drop: string, own?: boolean[]) => {
-      const [c1, s1] = R({ gc: P3((b) => (vis[b][j] ? `${geo[b][j]!.st}/${geo[b][j]!.st + geo[b][j]!.w}` : "1/2")), dp: P3((b) => (vis[b][j] ? "grid" : "none")) });
-      const [c2, s2] = R({ gt: P3((b) => fr(f[b])), dp: P3((b) => (own && own[b] ? "none" : "grid")) });
-      const [c3, s3] = R({ bt: P3((b) => (j > first[b] ? LINE : "0")) }), [c4, s4] = R({ bt: P3((b) => (j < last[b] ? LINE : "0")) });
-      return `<div${c1} style="${s1}grid-row:3;grid-template-columns:subgrid;align-self:start;align-content:start"><div${c2} style="${s2}grid-column:1/-1;height:12px"><div${c3} style="${s3}border-right:${drop}"></div><div${c4} style="${s4}"></div></div>${html}</div>`;
+    segs.push([a, e]);
+    a = e;
+  }
+  type Geo = { g: Gap[]; S: number; x: number; blk: { st: number; w: number }[] };
+  // where the spine's line sits, as a fraction of the whole width
+  const mid = (G: Tri<Geo>) => P3((b) => (G[b].x - 1 + G[b].S / 2) / 12);
+  // a stub that carries the line from one segment's spine to the next one's: down, across, down
+  const jog = (p: Tri<number>, n: Tri<number>) => {
+    const lo = P3((b) => Math.min(p[b], n[b])), hi = P3((b) => Math.max(p[b], n[b]));
+    const [gc, gs] = R({ gt: P3((b) => `minmax(0,${r3(lo[b])}fr) minmax(0,${r3(hi[b] - lo[b])}fr) minmax(0,${r3(1 - hi[b])}fr)`) });
+    const c = (r: (b: B) => boolean, t: (b: B) => boolean) => {
+      const [cl, st] = R({ br: P3((b) => (r(b) ? TEAL : "0")), bt: P3((b) => (t(b) ? TEAL : "0")) });
+      return `<div${cl} style="${st}"></div>`;
     };
-    const wrap = (h: string) => `<div style="grid-column:1/-1;${SUB}">${h}</div>`;
-    // a lane's drop lands on its rail when its siblings are stacked, otherwise on its centre
-    const laneF = (list: string[], W: Tri<number>, edge: "l" | "r") => P3((b) => (laneSide(list, W)[b] ? 0.5 : edge === "l" ? 0.001 : 0.999));
-    const LW = (j: "L" | "R") => P3((b) => Math.max(1, j === "L" ? G[b]!.g[i]!.L : G[b]!.g[i]!.R));
-    let out = top + stub;
-    if (l.lk.length) out += cell(0, wrap(laneBlock(s, l.lk, P, LW("L"), "r", P3((b) => 0 > first[b]), P3((b) => 0 < last[b]))), laneF(l.lk, LW("L"), "r"), LINE, laneSide(l.lk, LW("L")));
-    // the strip: shown only in bands where this level gave up its lanes
-    const sib = [...l.lk, ...l.rk, ...l.dk];
-    let strip = "";
-    if (sib.length) {
-      const sl = P3((b) => {
-        const a = G[b]!.x - G[b]!.blk[nb]!.st + 1;
-        return `${a}/${a + G[b]!.S}`;
-      });
-      const [c5, s5] = R({ gc: sl, dp: P3((b) => (G[b]!.g[i]!.lane ? "none" : "flex")) });
-      strip = `<div${c5} style="${s5}flex-wrap:wrap;gap:4px;align-items:center;margin:0 3px 8px;padding:4px 6px;border:1px dashed ${K.line};border-radius:6px;background:${K.strip};font-size:11px;color:${K.mut};${FONT}">Also here: ${sib.map((x) => chip(s, x)).join("")}</div>`;
-    }
-    const f = P3((b) => (G[b]!.x + G[b]!.S / 2 - G[b]!.blk[nb]!.st) / G[b]!.blk[nb]!.w);
-    out += cell(1, strip + wrap(level(nb)), f, TEAL);
-    if (l.rk.length) out += cell(2, wrap(laneBlock(s, l.rk, P, LW("R"), "l", P3((b) => 2 > first[b]), P3((b) => 2 < last[b]))), laneF(l.rk, LW("R"), "l"), LINE, laneSide(l.rk, LW("R")));
-    if (l.dk.length) out += cell(3, wrap(laneBlock(s, l.dk, P, [1, 1, 1], "l", P3((b) => 3 > first[b]), P3((b) => 3 < last[b]))), laneF(l.dk, [1, 1, 1], "l"), LINE, laneSide(l.dk, [1, 1, 1]));
-    return out;
+    const no = () => false;
+    return `<div${gc} style="${gs}grid-column:1/-1;grid-row:2;display:grid;grid-template-rows:6px 6px;height:12px">`
+      + c((b) => p[b] <= n[b], no) + c((b) => p[b] > n[b], no) + c(no, no)
+      + c((b) => p[b] >= n[b], no) + c((b) => p[b] < n[b], (b) => p[b] !== n[b]) + c(no, no) + `</div>`;
   };
-  return `<div class="cg-g12" style="${G12}">${level(0)}</div>`;
+  let prev: Tri<number> | null = null;
+  const seg = (a: number, e: number): string => {
+    // cut: the chain goes on below this segment, so its spine cells stretch to carry the line down past the lanes
+    const cut = e < k;
+    const G = P3((b): Geo => {
+      const act = Math.min(12, CFG.act[b]!), mn = CFG.sib[b]!;
+      const g: Gap[] = lv.map((l, i) =>
+        i < a || i >= e ? { L: 0, R: 0, D: 0, lane: false } : { L: l.lk.length ? mn : 0, R: l.rk.length ? mn : 0, D: l.dk.length ? 1 : 0, lane: true });
+      let used = act + g.reduce((a, x) => a + x.L + x.R + x.D, 0);
+      // not enough columns: the shallowest levels give up their lanes first
+      for (let i = 0; i < g.length && used > 12; i++) {
+        const x = g[i]!, n = x.L + x.R + x.D;
+        if (n) {
+          x.lane = false;
+          x.L = x.R = x.D = 0;
+          used -= n;
+        }
+      }
+      // spare columns widen the most crowded lane, up to one spine width per sibling; the rest go to the spine
+      let slack = 12 - used;
+      while (slack > 0) {
+        let best: [Gap, "L" | "R"] | null = null, bv = -1;
+        g.forEach((x, i) => {
+          if (!x.lane) return;
+          ([["L", lv[i]!.lk.length], ["R", lv[i]!.rk.length]] as const).forEach(([sd, c]) => {
+            if (!c || x[sd] >= c * act) return;
+            const v = c / x[sd];
+            if (v > bv) {
+              bv = v;
+              best = [x, sd];
+            }
+          });
+        });
+        if (!best) break;
+        const [bx, bs] = best as [Gap, "L" | "R"];
+        bx[bs]++;
+        slack--;
+      }
+      const S = act + slack, x = 1 + g.reduce((a, v) => a + v.L, 0);
+      const blk: { st: number; w: number }[] = [];
+      let lb = 0, rb = 0;
+      for (let i = e; i >= a; i--) {
+        if (i < e) {
+          lb += g[i]!.L;
+          rb += g[i]!.R + g[i]!.D;
+        }
+        blk[i] = { st: x - lb, w: S + lb + rb };
+      }
+      return { g, S, x, blk };
+    });
+    const top = (i: number) => `<div style="grid-column:1/-1;grid-row:1;padding:0 3px">${card(s, chain[i]!, P)}</div>`;
+    const level = (i: number): string => {
+      if (i === e) {
+        return cut
+          // the last node beside the lanes: its line runs on down to the next segment
+          ? top(i) + `<div style="grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:1fr 1fr"><div style="border-right:${TEAL}"></div><div></div></div>`
+          : offBlock(s, chain[k]!, P, P3((b) => G[b].S));
+      }
+      const l = lv[i]!, nb = i + 1;
+      const loc = (b: B, col: number) => col - G[b]!.blk[i]!.st + 1;
+      const spine = P3((b) => `${loc(b, G[b]!.x)}/${loc(b, G[b]!.x) + G[b]!.S}`);
+      const [cc, cs] = R({ gc: spine });
+      // the card takes its whole block: nothing else sits in row 1, so it spans the spine plus every lane below it.
+      // A segment below the first starts under a card drawn in the segment above, so it has only the stub.
+      const head = i === a && prev ? "" : top(i);
+      const stub = i === a && prev
+        ? jog(prev, mid(G))
+        : `<div${cc} style="${cs}grid-row:2;display:grid;grid-template-columns:1fr 1fr;height:12px"><div style="border-right:${TEAL}"></div><div></div></div>`;
+      // cells in order: left lane, active child, right lane, dead lane
+      const geo = P3((b) => {
+        const z = G[b]!, g = z.g[i]!, a = loc(b, z.blk[nb]!.st);
+        return [{ st: 1, w: g.L }, { st: a, w: z.blk[nb]!.w }, { st: a + z.blk[nb]!.w, w: g.R }, { st: a + z.blk[nb]!.w + g.R, w: g.D }];
+      });
+      const vis = P3((b) => geo[b].map((c) => c.w > 0));
+      const first = P3((b) => vis[b].indexOf(true)), last = P3((b) => vis[b].lastIndexOf(true));
+      const cell = (j: number, html: string, f: Tri<number>, drop: string, own?: boolean[], fill?: boolean) => {
+        const [c1, s1] = R({ gc: P3((b) => (vis[b][j] ? `${geo[b][j]!.st}/${geo[b][j]!.st + geo[b][j]!.w}` : "1/2")), dp: P3((b) => (vis[b][j] ? "grid" : "none")) });
+        const [c2, s2] = R({ gt: P3((b) => fr(f[b])), dp: P3((b) => (own && own[b] ? "none" : "grid")) });
+        const [c3, s3] = R({ bt: P3((b) => (j > first[b] ? LINE : "0")) }), [c4, s4] = R({ bt: P3((b) => (j < last[b] ? LINE : "0")) });
+        return `<div${c1} style="${s1}grid-row:3;grid-template-columns:subgrid;${fill ? "grid-template-rows:auto auto 1fr" : "align-self:start;align-content:start"}"><div${c2} style="${s2}grid-column:1/-1;height:12px"><div${c3} style="${s3}border-right:${drop}"></div><div${c4} style="${s4}"></div></div>${html}</div>`;
+      };
+      const wrap = (h: string) => `<div style="grid-column:1/-1;${SUB}">${h}</div>`;
+      // in a cut segment the active child's block fills its cell, and its last row takes the spare height
+      const fillWrap = (h: string) => `<div style="grid-column:1/-1;grid-row:3;${SUB}grid-template-rows:${nb === e ? "auto 1fr" : "auto auto 1fr"}">${h}</div>`;
+      // a lane's drop lands on its rail when its siblings are stacked, otherwise on its centre
+      const laneF = (list: string[], W: Tri<number>, edge: "l" | "r") => P3((b) => (laneSide(list, W)[b] ? 0.5 : edge === "l" ? 0.001 : 0.999));
+      const LW = (j: "L" | "R") => P3((b) => Math.max(1, j === "L" ? G[b]!.g[i]!.L : G[b]!.g[i]!.R));
+      let out = head + stub;
+      if (l.lk.length) out += cell(0, wrap(laneBlock(s, l.lk, P, LW("L"), "r", P3((b) => 0 > first[b]), P3((b) => 0 < last[b]))), laneF(l.lk, LW("L"), "r"), LINE, laneSide(l.lk, LW("L")));
+      // the strip: shown only in bands where this level gave up its lanes
+      const sib = [...l.lk, ...l.rk, ...l.dk];
+      let strip = "";
+      if (sib.length) {
+        const sl = P3((b) => {
+          const a = G[b]!.x - G[b]!.blk[nb]!.st + 1;
+          return `${a}/${a + G[b]!.S}`;
+        });
+        const [c5, s5] = R({ gc: sl, dp: P3((b) => (G[b]!.g[i]!.lane ? "none" : "flex")) });
+        strip = `<div${c5} style="${s5}flex-wrap:wrap;gap:4px;align-items:center;margin:0 3px 8px;padding:4px 6px;border:1px dashed ${K.line};border-radius:6px;background:${K.strip};font-size:11px;color:${K.mut};${FONT}">Also here: ${sib.map((x) => chip(s, x)).join("")}</div>`;
+      }
+      const f = P3((b) => (G[b]!.x + G[b]!.S / 2 - G[b]!.blk[nb]!.st) / G[b]!.blk[nb]!.w);
+      out += cell(1, strip + (cut ? fillWrap : wrap)(level(nb)), f, TEAL, undefined, cut);
+      if (l.rk.length) out += cell(2, wrap(laneBlock(s, l.rk, P, LW("R"), "l", P3((b) => 2 > first[b]), P3((b) => 2 < last[b]))), laneF(l.rk, LW("R"), "l"), LINE, laneSide(l.rk, LW("R")));
+      if (l.dk.length) out += cell(3, wrap(laneBlock(s, l.dk, P, [1, 1, 1], "l", P3((b) => 3 > first[b]), P3((b) => 3 < last[b]))), laneF(l.dk, [1, 1, 1], "l"), LINE, laneSide(l.dk, [1, 1, 1]));
+      return out;
+    };
+    const html = level(a);
+    prev = mid(G);
+    return html;
+  };
+  if (segs.length === 1) return `<div class="cg-g12" style="${G12}">${seg(0, k)}</div>`;
+  return `<div class="cg-g12" style="${G12}">${segs.map(([a, e]) => `<div style="grid-column:1/-1;${SUB}">${seg(a, e)}</div>`).join("")}</div>`;
 }
 
 /** The tree alone, for comparing with the prototype in tests. */
