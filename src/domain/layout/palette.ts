@@ -38,7 +38,7 @@ export const electricBlue = {
   /** The stayed glow. */
   sc: "rgba(69,240,255,.3)",
   /** acc, a little dimmer: not in the mockup. */
-  accdim: "#3d6fd6",
+  accdim: "#2f58ad",
   /** An orange glow, not in the mockup: the node id tile on the branch. */
   oc: "rgba(255,153,51,.6)",
 } as const;
