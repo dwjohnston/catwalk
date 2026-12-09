@@ -37,6 +37,8 @@ export const electricBlue = {
   gc: "rgba(74,133,255,.35)",
   /** The stayed glow. */
   sc: "rgba(69,240,255,.3)",
+  /** An orange glow, not in the mockup: the node id tile on the branch. */
+  oc: "rgba(255,153,51,.6)",
 } as const;
 
 const E = electricBlue;
@@ -76,4 +78,6 @@ export const graphColours = {
   onAccent: E.onacc,
   focusGlow: E.gc,
   stayGlow: E.sc,
+  /** The glow round a node id tile on the branch to the focus. */
+  branchGlow: E.oc,
 } as const;
