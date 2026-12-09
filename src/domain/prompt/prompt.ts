@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLiJUc2spc56txWuXQs
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -26,7 +26,7 @@ export type Parsed =
 
 export const COMMANDS = [
   "dead", "alive", "delete", "splice", "squash", "extract", "fold", "unfold",
-  "stage", "stay", "unstay", "end", "active", "map", "help",
+  "stage", "stay", "unstay", "end", "active", "map", "help", "jobs", "kill", "retry",
 ] as const;
 
 export function parsePrompt(prompt: string): Parsed {

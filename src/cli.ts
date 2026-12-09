@@ -4,7 +4,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLiJUc2spc56txWuXQs
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -19,7 +19,7 @@
 //
 //   catwalk …                        the /catwalk command (src/app/commands.ts)
 //   catwalk hook <Event> <host>      a hook: its JSON on stdin, one JSON object on stdout
-import { appendFile, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { runCatwalk } from "./app/commands.ts";
 import type { Config, Deps } from "./app/deps.ts";
@@ -27,6 +27,8 @@ import { type Host, type Input, handle } from "./app/hooks.ts";
 import type { Clock } from "./services/Clock/Clock.ts";
 import type { FileSystem } from "./services/FileSystem/FileSystem.ts";
 import type { Git } from "./services/Git/Git.ts";
+import type { Random } from "./services/Random/Random.ts";
+import type { Spawner } from "./services/Spawner/Spawner.ts";
 
 let tmpSeq = 0;
 
@@ -56,12 +58,58 @@ export const realFs: FileSystem = {
       return false;
     }
   },
+  async createExclusive(path, text) {
+    await mkdir(dirname(path), { recursive: true });
+    try {
+      await writeFile(path, text, { flag: "wx" });
+      return true;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
+      throw e;
+    }
+  },
   async remove(path) {
     await rm(path, { force: true });
   },
 };
 
-export const realClock: Clock = { nowIso: () => new Date().toISOString() };
+export const realClock: Clock = { nowIso: () => new Date().toISOString(), sleep: (ms) => Bun.sleep(ms) };
+
+export const realRandom: Random = { uuid: () => crypto.randomUUID() };
+
+export const realSpawner: Spawner = {
+  async spawn(r) {
+    await mkdir(dirname(r.log), { recursive: true });
+    const log = await open(r.log, "a");
+    try {
+      // Detached: its own session and process group (setsid), so it outlives the hook.
+      const p = Bun.spawn(r.argv, { cwd: r.cwd, env: { ...process.env, ...r.env }, stdin: "ignore", stdout: log.fd, stderr: log.fd, detached: true });
+      p.unref();
+      return { pid: p.pid };
+    } finally {
+      await log.close();
+    }
+  },
+  async alive(pid) {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code === "EPERM";
+    }
+  },
+  async kill(pid) {
+    // The worker leads its own process group: stop it and what it started.
+    for (const target of [-pid, pid]) {
+      try {
+        process.kill(target, "SIGTERM");
+        return;
+      } catch {
+        /* already gone, or not a group leader */
+      }
+    }
+  },
+};
 
 export const realGit: Git = {
   async run(cwd, args) {
@@ -80,10 +128,12 @@ function envConfig(): Config {
     projectDir: process.env.CATWALK_ROOT || process.env.CLAUDE_PROJECT_DIR || undefined,
     cwd: process.cwd(),
     cliCommand: `bun "${join(import.meta.dir, "cli.ts")}"`,
+    ...(process.env.CATWALK_JOB ? { job: { id: process.env.CATWALK_JOB, conversation: process.env.CATWALK_CONVERSATION || "main" } } : {}),
+    ...(process.env.CATWALK_WORKER_PERMISSION_MODE ? { workerPermissionMode: process.env.CATWALK_WORKER_PERMISSION_MODE } : {}),
   };
 }
 
-export const realDeps = (): Deps => ({ fs: realFs, clock: realClock, git: realGit, config: envConfig() });
+export const realDeps = (): Deps => ({ fs: realFs, clock: realClock, git: realGit, spawner: realSpawner, random: realRandom, config: envConfig() });
 
 /** Run a hook. Never fails: a catwalk bug must not break the user's session. */
 export async function runHook(d: Deps, event: string, host: Host, stdin: string): Promise<string> {

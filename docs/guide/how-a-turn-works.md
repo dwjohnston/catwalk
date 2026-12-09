@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLiJUc2spc56txWuXQs
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -76,3 +76,25 @@ When catwalk mode is on, the agent is told, in short:
 - for a revision, edit the text in the draft so it answers the new prompt, without appending a changelog;
 - never choose files, ids or parents, and never edit anything else in `.catwalk/`;
 - if a prompt was only a navigation command, it has already been carried out: reply `ok` and write nothing.
+
+## Background jobs (experimental) {#jobs}
+
+::: warning Experimental and opt-in
+Jobs are off by default. Turn them on with `/catwalk set jobs on`, off with `/catwalk set jobs off`. They work in Claude Code only for now.
+:::
+
+With jobs on, the main session never writes replies. Each prompt for the agent becomes a job:
+
+1. The prompt hook routes the prompt as usual, creates the node (or picks the node to revise), and writes the job's own draft in `drafts/`.
+2. It starts a background worker, `claude -p "catwalk job j3"`, and blocks the prompt with a status line such as `n7: writing in the background (j3)`. The main session takes no model turn, so you can send the next prompt at once.
+3. The worker's own hooks give it the branch so far and the prompt, let it write only its draft, and file the draft into the graph when it stops.
+
+Jobs start at once and race. Two rules keep them apart:
+
+- A reply under a node that is still being written is refused.
+- A revision files only if the node hasn't changed since the job started. If another revision landed first, the worker is sent back with the new text to apply its change to.
+
+A reply whose parent was revised while it was written is marked **written against n4 rev 2**. A worker that dies without filing its reply marks the job failed: `:retry n7` runs it again. See [`:jobs`, `:kill` and `:retry`](/reference/navigation-commands#jobs).
+
+Workers run with Claude Code's default permissions. To give every worker a permission mode, set `CATWALK_WORKER_PERMISSION_MODE` (for example `acceptEdits`) in the environment Claude Code runs in: catwalk passes it to each worker as `--permission-mode`.
+

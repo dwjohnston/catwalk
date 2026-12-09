@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLiJUc2spc56txWuXQs
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -33,12 +33,31 @@ export type Node = {
   folded?: boolean;
   /** A chat reply kept because it never reached the draft. */
   chat?: string;
+  /** Written by a job while its parent was revised: the parent and rev it was written against, e.g. "n4 rev 2". */
+  writtenAgainst?: string;
 };
 
 /** A node deleted by the last command, drawn once as a ghost. */
 export type Ghost = { id: string; parent: string | null; op: number };
 
 export type Pending = { op: "new" | "revise"; target: string; prompt: string; draftHash: string };
+
+/**
+ * A reply written in the background by a worker (`/catwalk set jobs on`). Jobs race: each
+ * starts at once, and a revision that lands after another is sent back to merge (see `base`).
+ */
+export type Job = Pending & {
+  id: string;
+  /** For a revision: the node's rev the worker is editing. Filing needs the node still at it. */
+  base?: number;
+  /** For a new reply: its parent's rev when the job started, to stamp the reply if it moved. */
+  parentRev?: number;
+  pid?: number;
+  /** The worker's agent session, kept so it can be resumed. */
+  sessionId: string;
+  started: string;
+  status: "running" | "failed";
+};
 
 export type Graph = {
   name: string;
@@ -56,6 +75,10 @@ export type Graph = {
   op: number;
   /** The reply the agent is writing this turn. */
   pending?: Pending;
+  /** Replies being written in the background, oldest first. */
+  jobs?: Job[];
+  /** Counts jobs, for their ids (`j3`). */
+  jobSeq?: number;
 };
 
 /** The outcome of an operation: a message for the user, and whether it was refused. */
@@ -263,9 +286,14 @@ export function revisionSource(g: Graph, target: string): string {
   return writeSections([sectionAt(g, target)!]);
 }
 
-/** Put the agent's draft into the pending target. Returns problems, or none. */
-export function applyReply(g: Graph, draft: string, at: string): string[] {
-  const p = g.pending;
+/** A job writing node `id` as a new reply: it has no reply yet. */
+export const writingJob = (g: Graph, id: string): Job | undefined => g.jobs?.find((j) => j.op === "new" && j.target === id);
+
+/** Jobs on node `id` or one of its sections. */
+export const jobsOn = (g: Graph, id: string): Job[] => (g.jobs ?? []).filter((j) => nodeOf(j.target) === id);
+
+/** Put a draft into the pending target, or a job's. Returns problems, or none. */
+export function applyReply(g: Graph, draft: string, at: string, p: Pending | undefined = g.pending): string[] {
   if (!p) return [];
   const n = g.nodes[nodeOf(p.target)];
   if (!n || !exists(g, p.target)) return [`${p.target} no longer exists`];
@@ -293,7 +321,7 @@ export function applyReply(g: Graph, draft: string, at: string): string[] {
     }
     hit.list.splice(hit.index, 1, ...replacement);
   }
-  delete g.pending;
+  if (p === g.pending) delete g.pending;
   return [];
 }
 

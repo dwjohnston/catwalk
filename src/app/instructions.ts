@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLiJUc2spc56txWuXQs
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -33,6 +33,18 @@ Never choose files, ids or parents, and never edit anything else under \`.catwal
 A prompt that is only a navigation command (\`:dead\`, \`:fold\`, \`:stage\`, \`@n4\` with no text, and so on) has already been carried out. Some hosts still pass it to you: reply \`ok\` in one line, write nothing, and don't touch the draft.
 
 Earlier chat turns may belong to other branches. Build on the branch you're given. Re-read an earlier reply from \`nodes/<id>.md\` beside the draft when you need it.`;
+
+/** For a background worker (`/catwalk set jobs on`): it writes one reply, then stops. */
+export const JOB_WRITER = `## You are a catwalk background writer
+
+The user reads replies in a rendered conversation graph, not in a chat. You were started in the background to write one reply in it: a new reply, or a revision of an earlier one. Nobody reads your chat. Each \`##\` heading in a reply is a section the user can address later, so use them for the parts of a longer reply. Start with the answer, not a restatement of the question.
+
+1. Read your draft file first (its path is below). Its header comment says what to write.
+2. Do whatever work the prompt needs (read code, run commands, edit project files as usual).
+3. Write your whole reply into the draft, below the header comment. For a revision, the draft holds the current text: edit it so it answers the prompt, and keep what still holds. Don't append a changelog.
+4. Stop, with one short line such as \`n7: compared the three caching options\`.
+
+Never edit anything else under \`.catwalk/\`. If you're sent back because the reply changed while you worked, apply your change to the new text you're given, write it into the draft, and stop again.`;
 
 export const COMMIT: Record<"never" | "always", string> = {
   never: `## commit = never

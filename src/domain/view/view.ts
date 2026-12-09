@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLiJUc2spc56txWuXQs
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -18,8 +18,8 @@
 // graph. Open it in any markdown preview (VS Code: Open Preview).
 import { formatAddress } from "../address/address.ts";
 import { type Section, walk, writeDoc } from "../document/document.ts";
-import { type Graph, type Node, root, title } from "../graph/graph.ts";
-import { type LayoutState, type SecSpec, esc, renderLayout } from "../layout/layout.ts";
+import { type Graph, type Node, jobsOn, root, title, writingJob } from "../graph/graph.ts";
+import { type LayoutState, type SecSpec, esc, pill, renderLayout } from "../layout/layout.ts";
 import { graphColours } from "../layout/palette.ts";
 
 const num = (id: string) => Number(id.slice(1));
@@ -63,11 +63,21 @@ export function promptTitle(prompt: string): string {
   return flat.length > TITLE_MAX ? `${flat.slice(0, TITLE_MAX - 1)}…` : flat;
 }
 
+const note = (t: string) => ` <span style="font-family:inherit;font-size:11px;color:${graphColours.muted}">· ${t}</span>`;
+
+/** A background job's state, as a pill: writing, revising, or failed. */
+function jobPill(g: Graph, n: Node): string {
+  const j = jobsOn(g, n.id)[0];
+  if (!j) return "";
+  if (j.status === "failed") return ` ${pill(`failed · :retry ${n.id}`, graphColours.stage, graphColours.onAccent)}`;
+  return ` ${pill(j.op === "new" ? "writing" : "revising", graphColours.focus, graphColours.onAccent)}`;
+}
+
 /** A card's title is the prompt it answers; its reply is the body. */
-function nodeTitle(n: Node): string {
+function nodeTitle(g: Graph, n: Node): string {
   const prompt = n.prompt.trim();
   const t = esc(prompt ? promptTitle(prompt) : title(n));
-  return n.rev ? `${t} <span style="font-family:inherit;font-size:11px;color:${graphColours.muted}">· rev ${n.rev}</span>` : t;
+  return t + (n.rev ? note(`rev ${n.rev}`) : "") + (n.writtenAgainst ? note(`written against ${esc(n.writtenAgainst)}`) : "") + jobPill(g, n);
 }
 
 /** The whole prompt, folded, when the title doesn't show all of it. */
@@ -79,6 +89,8 @@ function fullPrompt(n: Node): string {
 
 function nodeText(g: Graph, n: Node): string {
   if (g.pending?.target === n.id && g.pending.op === "new") return `${fullPrompt(n)}<p><i>writing…</i></p>`;
+  const job = writingJob(g, n.id);
+  if (job) return `${fullPrompt(n)}<p><i>${job.status === "failed" ? `the background job failed: :retry ${n.id} runs it again.` : "writing in the background…"}</i></p>`;
   const chat = n.chat ? `<details><summary>Also said in the chat</summary>${inlineHtml(n.chat)}</details>` : "";
   return fullPrompt(n) + inlineHtml(n.doc.preamble) + chat;
 }
@@ -94,7 +106,7 @@ export function layoutState(g: Graph): LayoutState | undefined {
     if (n.parent) s.par[n.id] = n.parent;
     if (n.dead) s.st[n.id] = "d";
     else if (n.folded) s.st[n.id] = "c";
-    s.title[n.id] = nodeTitle(n);
+    s.title[n.id] = nodeTitle(g, n);
     s.text[n.id] = nodeText(g, n);
     s.size[n.id] = writeDoc(n.doc).length;
     const specs = secSpecs(n.doc.sections);
@@ -137,6 +149,9 @@ export const HELP = [
   "| `:end` | End the active branch. |",
   "| `:active <node>` | Make the branch through `<node>` the active one. |",
   "| `:map` | Print the graph as text. |",
+  "| `:jobs` | With jobs on: list background jobs. |",
+  "| `:kill <node>` | Stop the job writing or revising `<node>`. |",
+  "| `:retry <node>` | Run a failed job again. |",
   "",
   "Addresses: a node `n4`, a section `n4.2`, a range `n1..n5`, a set `n1 n3`. Commands run with no model turn.",
 ].join("\n");
