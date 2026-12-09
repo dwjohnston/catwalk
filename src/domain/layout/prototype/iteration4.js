@@ -2,8 +2,8 @@
 // Humans: add your notes here
 //
 // The renderer of the approved layout prototype ("Conversation graph layout, iteration 4",
-// https://claude.ai/artifact/95A4zMCDMCwtieyPb9hRJ4), copied verbatim with its scenarios,
-// minus the page controls. layout.test.ts checks that src/domain/layout/layout.ts draws
+// https://claude.ai/artifact/95A4zMCDMCwtieyPb9hRJ4, kept whole in project-md/canonical/layout/index.html),
+// copied verbatim with its scenarios, minus the page controls. layout.test.ts checks that src/domain/layout/layout.ts draws
 // every scenario exactly as this does. Do not edit it except to follow a new approved version.
 const T5='A-B A-C C-D D-E', T3='A-B A-C C-D D-E D-F D-G';
 const SC=[{id:'1'},{id:'2',s:[{id:'1'},{id:'2'}]},{id:'3'}];
@@ -214,7 +214,8 @@ function tree(s,P){
     const loc=(b,col)=>col-G[b].blk[i].st+1;
     const spine=P3(b=>`${loc(b,G[b].x)}/${loc(b,G[b].x)+G[b].S}`);
     const [cc,cs]=R({gc:spine});
-    const top=`<div${cc} style="${cs}grid-row:1;padding:0 3px">${card(s,chain[i],P)}</div>`;
+    // the card takes its whole block: nothing else sits in row 1, so it spans the spine plus every lane below it
+    const top=`<div style="grid-column:1/-1;grid-row:1;padding:0 3px">${card(s,chain[i],P)}</div>`;
     const stub=`<div${cc} style="${cs}grid-row:2;display:grid;grid-template-columns:1fr 1fr;height:12px"><div style="border-right:${TEAL}"></div><div></div></div>`;
     const geo=P3(b=>{const z=G[b],g=z.g[i],a=loc(b,z.blk[nb].st);
       return [{st:1,w:g.L},{st:a,w:z.blk[nb].w},{st:a+z.blk[nb].w,w:g.R},{st:a+z.blk[nb].w+g.R,w:g.D}]});

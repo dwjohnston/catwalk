@@ -15,7 +15,8 @@
 import { graphColours } from "./palette.ts";
 
 // The conversation graph as static HTML with inline styles, ported from the
-// approved layout prototype ("Conversation graph layout, iteration 4"). The
+// approved layout prototype ("Conversation graph layout, iteration 4", kept
+// whole in project-md/canonical/layout/index.html). The
 // cards inside it follow the approved node mockup ("Node from markdown":
 // Electric Blue, capsule shape) in place of the prototype's, in palette.ts's
 // colours.
@@ -23,8 +24,10 @@ import { graphColours } from "./palette.ts";
 // - One 12-column grid for the whole graph. Every block below the root is a
 //   subgrid, so every node spans whole root columns, but each block keeps its own
 //   rows and a tall card doesn't push its cousins down.
-// - The active branch (root to focus) is a spine at the left edge: every node on
-//   it spans the same columns, at least the active width for the band.
+// - The active branch (root to focus) is a spine at the left edge: its connector
+//   runs down the same columns at every depth, at least the active width for the
+//   band. Each node on it takes the full width of its block (the spine plus every
+//   lane below it), so it's only as narrow as the branches under it force.
 // - Each level's living siblings get a lane of whole columns to the spine's
 //   right, in order; dead siblings get a one-column lane at the far right.
 // - If the lanes don't all fit, the shallowest levels give theirs up first and
@@ -437,7 +440,8 @@ function tree(s: LayoutState, P: Set<string>): string {
     const loc = (b: B, col: number) => col - G[b]!.blk[i]!.st + 1;
     const spine = P3((b) => `${loc(b, G[b]!.x)}/${loc(b, G[b]!.x) + G[b]!.S}`);
     const [cc, cs] = R({ gc: spine });
-    const top = `<div${cc} style="${cs}grid-row:1;padding:0 3px">${card(s, chain[i]!, P)}</div>`;
+    // the card takes its whole block: nothing else sits in row 1, so it spans the spine plus every lane below it
+    const top = `<div style="grid-column:1/-1;grid-row:1;padding:0 3px">${card(s, chain[i]!, P)}</div>`;
     const stub = `<div${cc} style="${cs}grid-row:2;display:grid;grid-template-columns:1fr 1fr;height:12px"><div style="border-right:${TEAL}"></div><div></div></div>`;
     // cells in order: left lane, active child, right lane, dead lane
     const geo = P3((b) => {
