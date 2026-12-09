@@ -198,7 +198,9 @@ function card(s: LayoutState, id: string, P: Set<string>): string {
   if (k === "c") {
     const t = hiddenNote(s, id);
     const style = `border:${v.border.replace("solid", "dashed")};background:${v.bg};box-shadow:${v.glow}`;
-    return compact(id, style, l, `<span style="${DISPLAY}flex:1 1 8em;min-width:0;overflow-wrap:anywhere">▸ ${s.title[id] ?? ""}</span>${badges(s, id)}${t ? `<span style="flex-basis:100%;padding-left:28px">${muted(t)}</span>` : ""}`);
+    // One line, cut short with an ellipsis; the tooltip has the whole title. Titles are already escaped.
+    const name = s.title[id] ?? "";
+    return compact(id, style, l, `<span style="${DISPLAY}flex:1 1 8em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">▸ ${name}</span>${badges(s, id)}${t ? `<span style="flex-basis:100%;padding-left:28px">${muted(t)}</span>` : ""}`, `${id} · folded${name ? ` · ${name}` : ""}`);
   }
   return fullCard(s, id, l, P);
 }
