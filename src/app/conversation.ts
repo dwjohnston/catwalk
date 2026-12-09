@@ -248,11 +248,14 @@ export async function onStop(d: Deps, root: string, lastMessage: string, stopHoo
 /** For the agent at the start of a session. */
 export async function sessionContext(d: Deps, root: string): Promise<string> {
   const c = await openConv(d, root);
-  return [
+  const lines = [
     `catwalk conversation ${JSON.stringify(c.g.name)}. Draft (the only file you write replies to): ${c.p.draft}`,
     `View: ${c.p.view}`,
     `Focus: ${c.g.focus ?? "none"}`,
-  ].join("\n");
+  ];
+  const branch = G.branchTranscript(c.g, c.g.focus);
+  if (branch) lines.push("", "The conversation so far on the focused branch, from the first reply to the focus:", "", branch);
+  return lines.join("\n");
 }
 
 /** For the user: where the conversation is. */

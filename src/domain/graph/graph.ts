@@ -105,6 +105,22 @@ export function lineage(g: Graph, id: string | null): string[] {
   return out;
 }
 
+/**
+ * The conversation from the first reply down to `id`: each node's prompt and
+ * reply, oldest first. A reply that never reached the draft is its kept chat.
+ */
+export function branchTranscript(g: Graph, id: string | null): string {
+  return lineage(g, id ? nodeOf(id) : null)
+    .reverse()
+    .map((x) => g.nodes[x])
+    .filter((n): n is Node => !!n)
+    .map((n) => {
+      const reply = (writeDoc(n.doc).trim() || n.chat?.trim()) ?? "";
+      return [`<catwalk-node id="${n.id}">`, "<prompt>", n.prompt.trim(), "</prompt>", "<reply>", reply || "(no reply)", "</reply>", "</catwalk-node>"].join("\n");
+    })
+    .join("\n\n");
+}
+
 export function sectionAt(g: Graph, id: string): Section | undefined {
   const a = parseAddress(id);
   if (!a || !isSection(a)) return undefined;

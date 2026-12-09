@@ -15,7 +15,7 @@
 import { expect, test } from "bun:test";
 import { parseDoc } from "../document/document.ts";
 import {
-  type Graph, active, applyReply, beginOp, children, dead, end, exists, extract, fold, map, newGraph, newNode,
+  type Graph, active, applyReply, beginOp, branchTranscript, children, dead, end, exists, extract, fold, map, newGraph, newNode,
   remove, revisionSource, sectionIds, setFocus, squash, stage, stay, unstay,
 } from "./graph.ts";
 
@@ -207,4 +207,18 @@ test(":map outlines the graph", () => {
   dead(g, ["n2"], false);
   expect(map(g)).toBe("│ n1 Reply n1.\n  · n2 Reply n2.  [✕ dead]\n  │ n3 Reply n3.  [* focus]");
   expect(exists(g, "n9")).toBe(false);
+});
+
+test("branchTranscript gives each prompt and reply from the first reply down to the node, skipping other branches", () => {
+  const g = build("n1-n2 n1-n3 n3-n4", { n4: "Short.\n\n## Why\n\nBecause." });
+  g.nodes.n3!.doc = parseDoc("");
+  g.nodes.n3!.chat = "Said only in chat.";
+  const t = branchTranscript(g, "n4.1");
+  expect(t).not.toContain("n2");
+  expect(t.indexOf('id="n1"')).toBeLessThan(t.indexOf('id="n3"'));
+  expect(t.indexOf('id="n3"')).toBeLessThan(t.indexOf('id="n4"'));
+  expect(t).toContain("<prompt>\nprompt n4\n</prompt>");
+  expect(t).toContain("Said only in chat.");
+  expect(t).toContain("## Why\n\nBecause.");
+  expect(branchTranscript(g, null)).toBe("");
 });

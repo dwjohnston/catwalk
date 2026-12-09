@@ -298,3 +298,19 @@ test(".catwalk/prompt.md: written with the built-in instructions, and the user's
   expect(JSON.parse((await t.fs.read(`${ROOT}/.catwalk/state.json`))!)).not.toHaveProperty("prompt");
   expect(context(await t.prompt("q2"))).toContain("## catwalk mode is on");
 });
+
+test("SessionStart gives the agent the conversation from the first reply to the focus", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("Which cache should we use?");
+  await t.writeDraft("Use Redis.");
+  await t.stop({ last_assistant_message: "n1: Redis" });
+  await t.prompt("And for queues?");
+  await t.writeDraft("Use SQS.");
+  await t.stop({ last_assistant_message: "n2: SQS" });
+  const out = context(await t.hook("SessionStart"));
+  expect(out).toContain("Which cache should we use?");
+  expect(out).toContain("Use Redis.");
+  expect(out).toContain("And for queues?");
+  expect(out).toContain("Use SQS.");
+});
