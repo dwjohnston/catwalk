@@ -37,6 +37,8 @@ export const electricBlue = {
   gc: "rgba(74,133,255,.35)",
   /** The stayed glow. */
   sc: "rgba(69,240,255,.3)",
+  /** acc, a little dimmer: not in the mockup. */
+  accdim: "#3d6fd6",
   /** An orange glow, not in the mockup: the node id tile on the branch. */
   oc: "rgba(255,153,51,.6)",
 } as const;
@@ -57,6 +59,8 @@ export const graphColours = {
   line: E.line,
   /** The focus and the branch to it. */
   focus: E.acc,
+  /** The border of a card on the branch to the focus. */
+  branchBorder: E.accdim,
   /** A card on the branch to the focus. */
   focusTint: E.tint,
   /** A stayed card's border and pill. */
