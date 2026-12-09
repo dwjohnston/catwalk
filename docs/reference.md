@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
+Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -25,6 +25,8 @@ In Claude Code and GitHub Copilot CLI, `/catwalk …` runs in the prompt hook, w
 | `/catwalk set commit off` | Neither. |
 | `/catwalk new <conversation-name>` | Starts a new conversation. |
 | `/catwalk switch <conversation-name>` | Switches to another conversation. |
+| `/catwalk prompt` | Creates `.catwalk/prompt.md`, which replaces catwalk mode's instructions to the agent. |
+| `/catwalk prompt reset` | Deletes it: the built-in instructions apply again. |
 
 A change reaches a running session with its next prompt, or its next tool call if it was made mid-turn.
 
@@ -82,6 +84,7 @@ What a delete removes is drawn as a red ghost until your next prompt or command,
 .catwalk/
   .gitignore                 *
   state.json                 catwalk mode, the commit rule, the conversation
+  prompt.md                  if there, replaces catwalk mode's instructions
   sessions/<id>.json         per session: what was injected, files edited this turn
   conversations/<name>/
     conversation.md          the page

@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -17,7 +17,8 @@
 import { relative } from "node:path";
 import * as conv from "./conversation.ts";
 import type { Deps } from "./deps.ts";
-import { type CommitAxis, findRoot, readState, writeState } from "./state.ts";
+import { CATWALK_ON } from "./instructions.ts";
+import { type CommitAxis, ensureDir, findRoot, promptPath, readState, writeState } from "./state.ts";
 
 export const USAGE = `/catwalk                         help and info
 /catwalk on                      turn catwalk mode on: replies go into a conversation graph
@@ -26,13 +27,15 @@ export const USAGE = `/catwalk                         help and info
 /catwalk set commit always       don't end a turn while a file edited this turn is uncommitted
 /catwalk set commit off          neither
 /catwalk new <conversation>      start a new conversation
-/catwalk switch <conversation>   switch to another conversation`;
+/catwalk switch <conversation>   switch to another conversation
+/catwalk prompt                  edit catwalk mode's instructions to the agent: .catwalk/prompt.md
+/catwalk prompt reset            go back to the built-in instructions`;
 
 const NAME = /^[\w.-]{1,64}$/;
 
 async function info(d: Deps, root: string): Promise<string> {
   const s = await readState(d, root);
-  const lines = [`catwalk · ${root}`, `  catwalk mode  ${s.on ? "on" : "off"}`, `  commit        ${s.commit ?? "off"}`];
+  const lines = [`catwalk · ${root}`, `  catwalk mode  ${s.on ? "on" : "off"}`, `  commit        ${s.commit ?? "off"}`, `  prompt        ${s.prompt ? relative(root, promptPath(root)) : "built-in"}`];
   if (s.on) lines.push(...(await conv.status(d, root)));
   return [...lines, "", USAGE, "", conv.HELP].join("\n");
 }
@@ -76,6 +79,20 @@ export async function runCatwalk(d: Deps, argv: string[], start: string): Promis
       else next.commit = b as CommitAxis;
       await writeState(d, root, next);
       return done(`commit → ${b}`);
+    }
+    case "prompt": {
+      const file = promptPath(root);
+      const shown = relative(root, file);
+      if (a === "reset" && !b) {
+        await d.fs.remove(file);
+        return done(`catwalk mode's instructions are the built-in ones again (${shown} removed).`);
+      }
+      if (a) return fail("usage: /catwalk prompt [reset]");
+      if (!(await d.fs.exists(file))) {
+        await ensureDir(d, root);
+        await d.fs.write(file, `${CATWALK_ON}\n`);
+      }
+      return done(`Edit ${shown}: it replaces catwalk mode's built-in instructions to the agent, from the next prompt. It started as a copy of them. /catwalk prompt reset goes back to the built-in ones.`);
     }
     case "new":
     case "switch": {

@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -72,7 +72,9 @@ test("a turn: the prompt prepares the draft, Stop takes it into the graph", asyn
   const g = await t.graph();
   expect(g.focus).toBe("n1");
   const v = await t.view();
-  expect(v).toContain("n1.2 · Risks");
+  expect(v).toContain(">n1.2</span>");
+  expect(v).toContain(">Risks</span>");
+  expect(v).toContain("<p>Memory.</p>");
   expect(v).toContain("<style>");
   expect(await t.fs.read(`${CONV}/nodes/n1.md`)).toContain("## Risks");
 });
@@ -233,4 +235,57 @@ test("new and switch conversations", async () => {
   expect((await run("new", "../x")).ok).toBe(false);
   expect((await run("switch", "main")).ok).toBe(true);
   expect((await run(":map")).out).toContain("empty");
+});
+
+test("the view: commands folded away at the top, each reply once, in its card", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("q1");
+  await t.writeDraft("First answer.\n\n## Part\n\nThe whole part, not one line of it.\n\nA second paragraph.");
+  await t.stop();
+  await t.prompt("q2");
+  await t.writeDraft("Second answer.");
+  await t.stop();
+  const v = await t.view();
+  expect(v.indexOf("<details><summary>Prompt prefixes and commands")).toBeLessThan(v.indexOf("<style>"));
+  for (const cmd of [":dead", ":alive", ":delete", ":splice", ":squash", ":extract", ":fold", ":unfold", ":stage", ":stay", ":unstay", ":end", ":active", ":map"]) expect(v).toContain(`\`${cmd}`);
+  // every section's whole text is in the card, and nothing is repeated below the graph
+  expect(v).toContain("<p>A second paragraph.</p>");
+  expect(v.split("Second answer.").length).toBe(2);
+  expect(v.split("A second paragraph.").length).toBe(2);
+});
+
+test("what a delete removes is gone from the view at once", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("q1");
+  await t.writeDraft("A1.\n\n## Keep\n\nk\n\n## Drop\n\nd");
+  await t.stop();
+  await t.prompt("q2");
+  await t.writeDraft("A2.");
+  await t.stop();
+  await t.prompt("@n1");
+  expect(reason(await t.prompt(":delete n2 n1.2"))).toContain("deleted");
+  const v = await t.view();
+  expect(v).not.toContain("deleted");
+  expect(v).not.toContain(">n2<");
+  expect(v).not.toContain("n1.2");
+  expect(v).toContain(">n1.1</span>");
+});
+
+test("/catwalk prompt: the user's own instructions replace the built-in ones", async () => {
+  const t = setup();
+  const run = (...argv: string[]) => runCatwalk(t.d, argv, ROOT);
+  await run("on");
+  const file = `${ROOT}/.catwalk/prompt.md`;
+  expect((await run("prompt")).out).toContain(".catwalk/prompt.md");
+  expect(await t.fs.read(file)).toContain("catwalk mode is on");
+  await t.fs.write(file, "## my catwalk\n\nWrite haiku into the draft.");
+  const ctx = context(await t.prompt("q1"));
+  expect(ctx).toContain("Write haiku into the draft.");
+  expect(ctx).not.toContain("## catwalk mode is on");
+  expect((await run("prompt", "reset")).ok).toBe(true);
+  expect(await t.fs.read(file)).toBeUndefined();
+  expect(JSON.parse((await t.fs.read(`${ROOT}/.catwalk/state.json`))!)).not.toHaveProperty("prompt");
+  expect(context(await t.prompt("q2"))).toContain("## catwalk mode is on");
 });

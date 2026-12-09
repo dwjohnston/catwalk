@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -48,7 +48,7 @@ This is enforced: if a file you edited this turn is still uncommitted when you s
 };
 
 export function instructions(s: State, cliCommand: string): string {
-  const parts = [s.on ? CATWALK_ON : "", s.commit ? COMMIT[s.commit] : ""].filter(Boolean);
+  const parts = [s.on ? (s.prompt ?? CATWALK_ON) : "", s.commit ? COMMIT[s.commit] : ""].filter(Boolean);
   if (!parts.length) return "";
   return [
     "# catwalk",

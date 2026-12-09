@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLguyVCkUbTCPzphcYQ
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -80,9 +80,9 @@ A 4 × 4 floor seen from above, with four tiles lit on a diagonal from bottom le
 | `docs/.vitepress/theme/style.css` | The same palette as CSS custom properties, and the overrides for VitePress. |
 | `docs/.vitepress/theme/components/NightStrutHero.vue` | The home page hero, with its copy in `docs/index.md`. |
 | `scripts/brand-images.ts` | Generates `docs/public/logo.svg` and `docs/public/night-strut.svg` from `brand.ts`. |
-| `src/domain/layout/palette.ts` | The graph view's colours in `conversation.md`, taken from this palette. |
+| `src/domain/layout/palette.ts` | The graph view's colours in `conversation.md`: Electric Blue, below. |
 
-After changing the palette, update `brand.ts`, `style.css` and `src/domain/layout/palette.ts` together (a test fails if `palette.ts` drifts from `brand.ts`), then run:
+After changing the palette, update `brand.ts` and `style.css` together, then run:
 
 ```bash
 bun run brand:images
@@ -90,7 +90,7 @@ bun run brand:images
 
 ## The graph view
 
-The conversation graph in `conversation.md` uses the same palette, on a Night panel. Cards are Pavement with Blush text. The focus and the branch to it are Mint. Staged nodes are Lavender, not the amber of the approved prototype, since the theme has no yellow. What a delete removes is Flamingo, and dead ends sink to Night, raised. The tints are those colours laid over Pavement, as solid hex.
+The conversation graph in `conversation.md` uses **Electric Blue**, a sister palette from the same Night Strut board, and draws each node as a capsule, as the approved node mockup does. Cards are deep navy with pale blue text, on a near-black panel. The focus and the branch to it are electric blue, the focus with a glow. A stayed node is cyan, and staged nodes are pink. Dead ends sink below the cards. Titles and section headings use the rounded display face where it's installed. The colours are in `src/domain/layout/palette.ts`, and a test checks the text on each of them passes WCAG AA.
 
 ## Open questions
 

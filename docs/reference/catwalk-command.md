@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLguyVCkUbTCPzphcYQ
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -26,6 +26,8 @@ Type `/catwalk …` in Claude Code or GitHub Copilot CLI to run it with no model
 | `/catwalk set commit always` | Makes the agent commit before it ends a turn. |
 | `/catwalk new <conversation>` | Starts a new conversation. |
 | `/catwalk switch <conversation>` | Switches to another conversation. |
+| `/catwalk prompt` | Lets you edit catwalk mode's instructions to the agent. |
+| `/catwalk prompt reset` | Goes back to the built-in instructions. |
 
 ## `/catwalk on` and `/catwalk off` {#catwalk-on-off}
 
@@ -53,6 +55,22 @@ A project can hold several conversations, each its own graph with its own `conve
 ```
 
 Each conversation is a folder under `.catwalk/conversations/`, named after it.
+
+## `/catwalk prompt` {#catwalk-prompt}
+
+catwalk mode tells the agent how to work in the graph: write the reply into the draft, use `##` headings for sections, keep the chat to one line. To change that text, run:
+
+```text
+/catwalk prompt
+```
+
+It creates `.catwalk/prompt.md`, a copy of the built-in instructions, and tells you where it is. Edit it: from your next prompt, its text replaces the built-in instructions. Keep the parts about the draft, or replies won't reach the graph.
+
+```text
+/catwalk prompt reset
+```
+
+deletes `.catwalk/prompt.md`, and the built-in instructions apply again. Like everything in `.catwalk/`, the file is yours alone and isn't committed.
 
 ## From a terminal
 

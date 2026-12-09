@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLmRGU35j1sVpkvT78X
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -21,6 +21,7 @@ catwalk keeps everything in a `.catwalk/` folder at the root of your project. Th
 .catwalk/
   .gitignore                  ignores everything in .catwalk/
   state.json                  whether catwalk mode is on, the commit setting, the current conversation
+  prompt.md                   if there, replaces catwalk mode's instructions to the agent (/catwalk prompt)
   sessions/
     <session-id>.json         per agent session: what it was told, the files it edited this turn
   conversations/
@@ -37,11 +38,11 @@ catwalk keeps everything in a `.catwalk/` folder at the root of your project. Th
 
 **`conversation.md`** is the view. It has:
 
-- the graph, drawn as one block of HTML, with the branch to the focus lit;
-- **The branch to the focus**: each reply on it in full, with its prompt quoted above it, and anchors for each section;
-- links to the replies below the focus;
-- **On stage**: up to three staged replies, side by side;
-- a short table of the prompt prefixes, as a reminder.
+- the prompt prefixes and commands, in a table folded away at the top;
+- the graph, drawn as one block of HTML, with the branch to the focus lit. Each card is titled with its prompt and holds the whole reply, sections and all. A long reply fades out under **Show the whole reply**. Only a folded node or section hides its text;
+- **On stage**: up to three staged replies in full, side by side.
+
+Each reply appears once: nothing is repeated below the graph.
 
 It needs a markdown preview that renders HTML. VS Code's built-in preview does.
 

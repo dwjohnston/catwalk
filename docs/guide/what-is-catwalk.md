@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLmRGU35j1sVpkvT78X
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -27,7 +27,7 @@ Design conversations branch. You ask for three options, dig into the second, the
 - **Each `##` heading in a reply is a section.** Sections are numbered inside their node, `n4.1`, `n4.2`, so you can point at one part of a reply.
 - **You choose where the next reply goes.** By default it goes under the reply you're on, which is called the focus. Start a prompt with `@n2` to reply under an earlier node instead, or with `=` to rewrite the focus in place. See [Prompt prefixes](/reference/prompt-prefixes).
 - **You tidy up with commands.** Mark a branch as a dead end, fold it away, squash several replies into one or put up to three side by side. These run in a hook, with no model turn. See [Navigation commands](/reference/navigation-commands).
-- **You read the graph, not the chat.** catwalk writes `conversation.md`, which draws the graph and the full replies along the branch you're on. Open it in your editor's markdown preview. The chat gets one short line a turn.
+- **You read the graph, not the chat.** catwalk writes `conversation.md`, which draws the graph with every reply in full in its card. Open it in your editor's markdown preview. The chat gets one short line a turn.
 
 ## An example
 

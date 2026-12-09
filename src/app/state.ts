@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -17,6 +17,7 @@
 //   .catwalk/
 //     .gitignore                 `*`
 //     state.json                 { on, commit, conversation }
+//     prompt.md                  if there, replaces catwalk mode's built-in instructions
 //     sessions/<id>.json         per session: what was injected, files edited this turn
 //     conversations/<name>/
 //       graph.json               the graph (written only by catwalk)
@@ -31,7 +32,13 @@ export const DIR = ".catwalk";
 export const DEFAULT_CONVERSATION = "main";
 
 export type CommitAxis = "never" | "always";
-export type State = { on: boolean; commit?: CommitAxis; conversation: string };
+export type State = {
+  on: boolean;
+  commit?: CommitAxis;
+  conversation: string;
+  /** The user's own catwalk-mode instructions, from `.catwalk/prompt.md`. Not kept in state.json. */
+  prompt?: string;
+};
 
 export type Session = {
   /** Hash of the settings last injected into this session. */
@@ -78,14 +85,18 @@ export async function ensureDir(d: Deps, root: string): Promise<void> {
   if (!(await d.fs.exists(gi))) await d.fs.write(gi, "# catwalk's state: per person, never committed.\n*\n");
 }
 
+export const promptPath = (root: string) => join(catwalkDir(root), "prompt.md");
+
 export async function readState(d: Deps, root: string): Promise<State> {
   const s = await readJson<Partial<State>>(d, join(catwalkDir(root), "state.json"), {});
-  return { on: s.on === true, conversation: s.conversation || DEFAULT_CONVERSATION, ...(s.commit ? { commit: s.commit } : {}) };
+  const prompt = (await d.fs.read(promptPath(root)))?.trim();
+  return { on: s.on === true, conversation: s.conversation || DEFAULT_CONVERSATION, ...(s.commit ? { commit: s.commit } : {}), ...(prompt ? { prompt } : {}) };
 }
 
 export async function writeState(d: Deps, root: string, s: State): Promise<void> {
   await ensureDir(d, root);
-  await writeJson(d, join(catwalkDir(root), "state.json"), s);
+  const { prompt: _fromItsOwnFile, ...kept } = s;
+  await writeJson(d, join(catwalkDir(root), "state.json"), kept);
 }
 
 const sessionPath = (root: string, id: string) => join(catwalkDir(root), "sessions", `${id.replace(/[^\w.-]/g, "_")}.json`);

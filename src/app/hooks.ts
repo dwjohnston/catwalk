@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -56,7 +56,7 @@ const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit", "crea
 const SHELL_TOOLS = new Set(["Bash", "bash", "shell"]);
 const filePathOf = (ti: Input) => ti.file_path ?? ti.filePath ?? ti.path ?? ti.notebook_path;
 
-const settingsKey = (s: State) => hash({ on: s.on, commit: s.commit ?? null, conversation: s.conversation });
+const settingsKey = (s: State) => hash({ on: s.on, commit: s.commit ?? null, conversation: s.conversation, prompt: s.prompt ?? null });
 
 function changedNotice(s: State, cli: string): string {
   const text = instructions(s, cli);

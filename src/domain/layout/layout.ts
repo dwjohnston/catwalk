@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -15,8 +15,10 @@
 import { graphColours } from "./palette.ts";
 
 // The conversation graph as static HTML with inline styles, ported from the
-// approved layout prototype ("Conversation graph layout, iteration 4"), in
-// the Night Strut colours (palette.ts) in place of the prototype's.
+// approved layout prototype ("Conversation graph layout, iteration 4"). The
+// cards inside it follow the approved node mockup ("Node from markdown":
+// Electric Blue, capsule shape) in place of the prototype's, in palette.ts's
+// colours.
 //
 // - One 12-column grid for the whole graph. Every block below the root is a
 //   subgrid, so every node spans whole root columns, but each block keeps its own
@@ -55,10 +57,12 @@ export type LayoutState = {
   stay: string | null;
   focus: string | null;
   prev: string | null;
-  /** The text inside each card or section box: already-escaped HTML. */
+  /** A node's title, or a section's heading: already-escaped HTML. */
+  title: Record<string, string>;
+  /** The rendered markdown of each node's reply before its first section, and of each section: HTML. */
   text: Record<string, string>;
-  /** Full HTML for a staged node, shown "On stage". */
-  full: Record<string, string>;
+  /** How long each node's whole reply is, in characters of markdown: a long one fades under a toggle. */
+  size: Record<string, number>;
 };
 export type SecSpec = { id: string; s?: SecSpec[] };
 
@@ -96,23 +100,46 @@ function allSecIds(s: LayoutState): string[] {
 }
 export const esc = (t: string) => String(t).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]!);
 
-// ---------------- palette: the drawing sits on its own Night Strut panel (palette.ts) ----------------
-// The keys keep the prototype's names, so this file still reads against it: `teal` is the focus colour, `amb` the stage colour, `white` a card.
+// ---------------- palette: the drawing sits on its own Electric Blue panel (palette.ts) ----------------
+// The keys keep the prototype's names, so the layout code still reads against it: `teal` is the focus colour, `amb` the stage colour, `white` a card.
 const C = graphColours;
-const K = { ink: C.ink, mut: C.muted, line: C.line, teal: C.focus, tint: C.focusTint, stay: C.stayTint, amb: C.stage, ambbg: C.stageTint, dead: C.dead, red: C.deleted, redbg: C.deletedTint, white: C.card, strip: C.strip, panel: C.panel };
+const K = { ink: C.ink, mut: C.muted, line: C.line, teal: C.focus, tint: C.focusTint, stay: C.stayTint, amb: C.stage, ambbg: C.stageTint, dead: C.dead, red: C.stage, redbg: C.stageTint, white: C.card, strip: C.strip, panel: C.panel };
 const FONT = "font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Inter,system-ui,sans-serif;";
-const pill = (t: string, bg: string, fg: string) => `<span style="display:inline-block;padding:0 6px;border-radius:9px;background:${bg};color:${fg};font-size:11px;font-weight:600;line-height:18px;white-space:nowrap">${t}</span>`;
-const txt = (s: LayoutState, id: string) => (s.text[id] ? `<div style="font-weight:400;margin-top:4px;overflow-wrap:anywhere">${s.text[id]}</div>` : "");
-const label = (id: string) => `<a href="#${id}" style="color:inherit;text-decoration:none">${id}</a>`;
+/** The rounded display face for titles and section headings, as in the node mockup. */
+const DISPLAY = "font-family:Righteous,Inter,system-ui,sans-serif;font-weight:400;";
 
+// ---------------- cards: Electric Blue capsules, from the approved node mockup ("Node from markdown", shape B) ----------------
+/** How a node or section is lit: the first that applies wins. */
+type Look = "stay" | "focus" | "staged" | "was" | "branch" | "plain";
+function look(s: LayoutState, id: string, P: Set<string>): Look {
+  if (s.stay === id) return "stay";
+  if (s.focus === id) return "focus";
+  if (s.stg.includes(id)) return "staged";
+  if (s.prev === id) return "was";
+  return P.has(id) ? "branch" : "plain";
+}
+const LOOK: Record<Look, { border: string; bg: string; glow: string; tile: string; tileInk: string; tileGlow: string }> = {
+  stay: { border: `2px solid ${C.stay}`, bg: C.stayTint, glow: `0 0 22px ${C.stayGlow}`, tile: C.stay, tileInk: C.onAccent, tileGlow: `0 0 12px ${C.stayGlow}` },
+  focus: { border: `2px solid ${C.focus}`, bg: C.focusTint, glow: `0 0 0 1px ${C.focusGlow},0 0 22px ${C.focusGlow}`, tile: C.focus, tileInk: C.onAccent, tileGlow: `0 0 12px ${C.focus}` },
+  staged: { border: `2px solid ${C.stage}`, bg: C.card, glow: "none", tile: C.stage, tileInk: C.onAccent, tileGlow: "none" },
+  was: { border: `1.5px dashed ${C.focus}`, bg: C.card, glow: "none", tile: C.strip, tileInk: C.ink, tileGlow: "none" },
+  branch: { border: `1.5px solid ${C.focus}`, bg: C.focusTint, glow: "none", tile: C.focus, tileInk: C.onAccent, tileGlow: `0 0 6px ${C.focusGlow}` },
+  plain: { border: `1px solid ${C.line}`, bg: C.card, glow: "none", tile: C.strip, tileInk: C.ink, tileGlow: "none" },
+};
+
+const pill = (t: string, bg: string, fg: string, extra = "") => `<span style="display:inline-block;padding:0 6px;border-radius:999px;background:${bg};color:${fg};font-size:11px;font-weight:600;line-height:18px;white-space:nowrap;${extra}">${t}</span>`;
 function badges(s: LayoutState, id: string) {
   let b = "";
-  if (s.focus === id) b += pill("* focus", K.teal, K.white);
-  if (s.stay === id) b += pill("= stayed", K.teal, K.white);
-  if (s.stg.includes(id)) b += pill("◆ staged", K.amb, K.white);
-  if (s.prev === id && s.focus !== id) b += pill("was *", K.white, K.teal).replace(`background:${K.white}`, `background:${K.white};border:1px dashed ${K.teal}`);
+  if (s.focus === id) b += pill("* focus", C.focus, C.onAccent);
+  if (s.stay === id) b += pill("= stayed", C.stay, C.onAccent);
+  if (s.stg.includes(id)) b += pill("◆ staged", C.stage, C.onAccent);
+  if (s.prev === id && s.focus !== id) b += pill("was *", "transparent", C.focus, `border:1px dashed ${C.focus};line-height:16px`);
   return b;
 }
+const tile = (id: string, l: Look, extra = "") => {
+  const v = LOOK[l];
+  return `<span style="flex:none;display:inline-grid;place-items:center;box-sizing:border-box;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:${v.tile};color:${v.tileInk};box-shadow:${v.tileGlow};${DISPLAY}font-size:12px;line-height:1;white-space:nowrap;${extra}">${id}</span>`;
+};
 function hiddenNote(s: LayoutState, id: string) {
   const d = desc(s, id);
   let t = d.length ? `${d.length} hidden` : "";
@@ -122,45 +149,83 @@ function hiddenNote(s: LayoutState, id: string) {
   if (!s.focus && s.prev && d.includes(s.prev)) t += ` · focus was on ${s.prev}`;
   return t;
 }
+const muted = (t: string) => (t ? `<span style="font-size:11px;color:${C.muted};font-weight:400">${t}</span>` : "");
 
-// ---------------- sections ----------------
-function secBox(s: LayoutState, full: string, o: SecSpec, P: Set<string>): string {
-  const k = s.st[full] ?? "", f = s.focus === full, on = P.has(full), stg = s.stg.includes(full), stay = s.stay === full;
-  const head = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-weight:600;font-size:12px">`;
-  if (k === "x") return `<div style="margin-top:6px;border:1px dashed ${K.red};border-radius:4px;padding:3px 8px;color:${K.red};background:${K.redbg};font-size:12px">− ${full} · deleted</div>`;
-  if (k === "d") return `<div style="margin-top:6px;border:1px dashed ${K.line};border-radius:4px;padding:3px 8px;color:${K.mut};background:${K.dead};font-size:12px">✕ ${full} · dead end</div>`;
-  const border = f || stay ? `3px solid ${K.teal}` : stg ? `2px solid ${K.amb}` : on ? `1.5px solid ${K.teal}` : `1px solid ${K.line}`;
-  const bg = stay ? K.stay : f ? K.tint : stg ? K.ambbg : K.white;
-  if (k === "c") {
-    const n = allSecIds(s).filter((x) => x.startsWith(full + ".")).length;
-    return `<div style="margin-top:6px;border:${border};border-style:${f ? "solid" : "dashed"};border-radius:4px;padding:3px 8px;background:${bg};font-size:12px">${head}<span>▸ ${full}</span>${badges(s, full)}<span style="font-weight:400;color:${K.mut}">${n ? `${n} hidden` : "folded"}</span></div>${txt(s, full)}</div>`;
-  }
-  const inner = (o.s ?? []).map((c) => secBox(s, `${full}.${c.id}`, c, P)).join("");
-  return `<div style="margin-top:6px;border:${border};border-radius:4px;padding:4px 8px 6px;background:${bg}">${head}<span>${full}</span>${badges(s, full)}</div>${txt(s, full)}${inner}</div>`;
+/** Card bodies longer than this fade out under a "Show the whole reply" toggle; shorter ones never do. */
+const LONG_BODY = 900;
+/** A body of rendered markdown, with the fade and toggle when it is long. */
+function bodyHtml(html: string, long: boolean): string {
+  if (!html) return "";
+  const body = `<div class="cw-body${long ? " cw-trunc" : ""}" style="overflow-wrap:anywhere">${html}</div>`;
+  return long ? `${body}<details class="cw-more"><summary><span class="cw-closed">Show the whole reply</span><span class="cw-open">Show less</span></summary></details>` : body;
 }
 
-// ---------------- cards ----------------
+// ---------------- sections: a hanging outline. Ids sit in a gutter, text in one column; ### hangs under its ## ----------------
+function sec(s: LayoutState, full: string, o: SecSpec, P: Set<string>, top: boolean): string {
+  const k = s.st[full] ?? "";
+  if (k === "x") return "";
+  const l = look(s, full, P);
+  const lit = l !== "plain" && l !== "branch";
+  const accent = l === "stay" ? C.stay : l === "staged" ? C.stage : C.focus;
+  const box = `position:relative;padding-left:46px;font-size:12.5px;${top ? `margin-top:10px;padding-top:8px;border-top:1px solid ${C.line};` : "margin-top:7px;"}${lit ? `background:${LOOK[l].bg};border-radius:6px;box-shadow:inset 2px 0 0 ${accent};padding-bottom:4px;padding-right:4px;` : ""}`;
+  const sid = `<span style="position:absolute;left:${lit ? 6 : 0}px;width:40px;font-size:11px;line-height:1.6;color:${l === "plain" ? C.muted : accent};font-variant-numeric:tabular-nums;${l === "plain" ? "" : "font-weight:600;"}">${full}</span>`;
+  const head = (mark: string, extra: string) => `<div style="display:flex;gap:6px;align-items:baseline;flex-wrap:wrap">${sid}<span style="${DISPLAY}font-size:12.5px;line-height:1.25">${mark}${s.title[full] ?? ""}</span>${badges(s, full)}${extra}</div>`;
+  if (k === "d") return `<div style="${box}color:${C.muted}">${head("✕ ", muted("dead end"))}</div>`;
+  if (k === "c") {
+    const n = allSecIds(s).filter((x) => x.startsWith(full + ".") && s.st[x] !== "x").length;
+    return `<div style="${box}">${head("▸ ", muted(n ? `folded · ${n} hidden` : "folded"))}</div>`;
+  }
+  const inner = (o.s ?? []).map((c) => sec(s, `${full}.${c.id}`, c, P, false)).join("");
+  return `<div style="${box}">${head("", "")}${bodyHtml(s.text[full] ?? "", false)}${inner}</div>`;
+}
+
+const capsule = `box-sizing:border-box;width:100%;margin:0 auto;color:${C.ink};${FONT}font-size:13px;line-height:1.4;`;
+const ttl = (s: LayoutState, id: string) => `<div style="${DISPLAY}font-size:15px;line-height:1.2;overflow-wrap:anywhere">${s.title[id] ?? ""}</div>`;
+
+/** A node drawn small: dead, folded, staged below, or deleted. */
+function compact(id: string, style: string, l: Look, inner: string, title = ""): string {
+  return `<div style="${capsule}display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-radius:16px;padding:4px 12px 4px 4px;${style}"${title ? ` title="${title}"` : ""}>${tile(id, l)}${inner}</div>`;
+}
+
 function card(s: LayoutState, id: string, P: Set<string>): string {
-  const k = s.st[id] ?? "", f = s.focus === id, on = P.has(id), stg = s.stg.includes(id), stay = s.stay === id, prev = s.prev === id && !f;
-  const base = `box-sizing:border-box;width:100%;margin:0 auto;border-radius:6px;color:${K.ink};${FONT}font-size:13px;line-height:1.35;`;
-  const head = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-weight:600">`;
-  if (s.ghost.has(id)) return `<div style="${base}border:1.5px dashed ${K.red};background:${K.redbg};color:${K.red};padding:3px 8px">− ${id} · deleted</div>`;
-  if (stg) return `<div style="${base}border:2px dashed ${K.amb};background:${K.ambbg};padding:3px 8px">${head}<span>⤓ ${label(id)}</span>${f ? pill("* focus", K.teal, K.white) : ""}<span style="font-weight:400;color:${K.mut}">on stage, below</span></div></div>`;
+  const k = s.st[id] ?? "", l = look(s, id, P), v = LOOK[l];
+  if (s.ghost.has(id)) return compact(id, `border:1.5px dashed ${C.stage};background:${C.stageTint};color:${C.stage}`, "plain", "deleted");
+  if (s.stg.includes(id)) return compact(id, `border:2px dashed ${C.stage};background:${C.card}`, "staged", `<span>⤓</span>${s.focus === id ? pill("* focus", C.focus, C.onAccent) : ""}${muted("on stage, below")}`);
   if (k === "d") {
     const t = hiddenNote(s, id);
-    return `<div style="${base}border:1.5px dashed ${K.line};background:${K.dead};color:${K.mut};padding:3px 5px;white-space:nowrap;overflow:hidden;text-overflow:clip" title="${id} · dead end">${label(id)}&nbsp;✕ <span style="font-size:11px">dead end</span>${t ? `<div style="font-size:11px;white-space:normal">${t}</div>` : ""}</div>`;
+    return compact(id, `border:1.5px dashed ${C.line};background:${C.dead};color:${C.muted};flex-wrap:nowrap;overflow:hidden`, "plain", `<span style="white-space:nowrap;font-size:11px">✕ dead end</span>${t ? muted(t) : ""}`, `${id} · dead end`);
   }
   if (k === "c") {
     const t = hiddenNote(s, id);
-    const border = f || stay ? `3px solid ${K.teal}` : prev ? `2px dashed ${K.teal}` : on ? `1.5px dashed ${K.teal}` : `1.5px dashed ${K.ink}`;
-    return `<div style="${base}border:${border};background:${stay ? K.stay : on ? K.tint : K.white};padding:4px 8px">${head}<span>▸ ${label(id)}</span>${badges(s, id)}</div>${t ? `<div style="font-size:11px;color:${K.mut}">${t}</div>` : ""}${txt(s, id)}</div>`;
+    const style = `border:${v.border.replace("solid", "dashed")};background:${v.bg};box-shadow:${v.glow}`;
+    return compact(id, style, l, `<span style="${DISPLAY}flex:1 1 8em;min-width:0;overflow-wrap:anywhere">▸ ${s.title[id] ?? ""}</span>${badges(s, id)}${t ? `<span style="flex-basis:100%;padding-left:28px">${muted(t)}</span>` : ""}`);
   }
-  const border = f || stay ? `3px solid ${K.teal}` : prev ? `2px dashed ${K.teal}` : on ? `1.5px solid ${K.teal}` : `1.5px solid ${K.ink}`;
-  const bg = stay ? K.stay : on ? K.tint : K.white;
-  const secs = s.secs[id];
-  const body = txt(s, id) + (secs ? secs.map((c) => secBox(s, `${id}.${c.id}`, c, P)).join("") : "");
-  return `<div style="${base}border:${border};background:${bg};padding:6px 8px 8px">${head}<span>${label(id)}</span>${badges(s, id)}</div>${body}</div>`;
+  return fullCard(s, id, l, P);
 }
+
+/** The whole reply: tile and title, state pills under the title, then the reply and its sections. */
+function fullCard(s: LayoutState, id: string, l: Look, P: Set<string>, ring = ""): string {
+  const v = LOOK[l];
+  const b = badges(s, id);
+  const secs = (s.secs[id] ?? []).map((c) => sec(s, `${id}.${c.id}`, c, P, true)).join("");
+  const text = s.text[id] ?? "";
+  return `<div style="${capsule}display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:start;border:${v.border};border-radius:16px;background:${v.bg};box-shadow:${ring || v.glow};padding:12px 14px 12px 12px">`
+    + `${tile(id, l, "grid-column:1;grid-row:1;align-self:center")}<div style="grid-column:2;grid-row:1;align-self:center">${ttl(s, id)}</div>`
+    + (b ? `<div style="grid-column:2;display:flex;gap:4px;flex-wrap:wrap;margin:5px 0 1px">${b}</div>` : "")
+    + `<div style="grid-column:2;min-width:0">${bodyHtml(text, (s.size[id] ?? 0) > LONG_BODY)}${secs}</div></div>`;
+}
+
+/** Styles for the markdown inside cards, and the long-body toggle (`:has()` lifts the fade while it is open: no script). */
+const CARD_CSS = [
+  `.cw-body>:first-child{margin-top:6px}.cw-body p,.cw-body ul,.cw-body ol{margin:6px 0 0}.cw-body ul,.cw-body ol{padding-left:18px}.cw-body li{margin-top:2px}.cw-body li::marker{color:${C.focus}}`,
+  `.cw-body h1,.cw-body h2,.cw-body h3,.cw-body h4,.cw-body h5,.cw-body h6{${DISPLAY}font-size:12.5px;line-height:1.25;margin:10px 0 0}`,
+  `.cw-body pre{margin:6px 0 0;padding:6px 8px;border-radius:4px;background:${C.code};color:${C.codeInk};font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}`,
+  `.cw-body code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}.cw-body :not(pre)>code{background:${C.code};color:${C.codeInk};padding:0 3px;border-radius:3px}`,
+  `.cw-body table{border-collapse:collapse;width:100%;font-size:12px;margin-top:6px;display:block;overflow-x:auto}.cw-body th{text-align:left;font-weight:600;color:${C.muted};border-bottom:1px solid ${C.line};padding:3px 12px 3px 0}.cw-body td{border-bottom:1px solid ${C.line};padding:3px 12px 3px 0;vertical-align:top}.cw-body tr:last-child td{border-bottom:0}`,
+  `.cw-body a{color:${C.focus}}.cw-body img{max-width:100%;height:auto;border-radius:4px}.cw-body blockquote{margin:6px 0 0;padding-left:10px;border-left:2px solid ${C.line};color:${C.muted}}`,
+  `.cw-trunc{max-height:380px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}.cw-trunc:has(+ .cw-more[open]){max-height:none;-webkit-mask-image:none;mask-image:none}`,
+  `.cw-more{margin-top:4px}.cw-more>summary{display:inline-flex;align-items:center;min-height:28px;list-style:none;cursor:pointer;font-size:12px;font-weight:600;color:${C.focus}}.cw-more>summary::-webkit-details-marker{display:none}.cw-more>summary:hover{text-decoration:underline}.cw-more .cw-open,.cw-more[open] .cw-closed{display:none}.cw-more[open] .cw-open{display:inline}`,
+].join("");
 
 // ---------------- breakpoints ----------------
 type Tri<T> = [T, T, T];
@@ -400,11 +465,8 @@ function tree(s: LayoutState, P: Set<string>): string {
 /** The tree alone, for comparing with the prototype in tests. */
 export const renderTree = (s: LayoutState) => tree(s, pathSet(s));
 
-function stageCard(s: LayoutState, id: string): string {
-  const f = s.focus === id;
-  const ring = f ? `box-shadow:0 0 0 3px ${K.teal};` : "";
-  const head = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-weight:600">`;
-  return `<div style="box-sizing:border-box;border:3px solid ${K.amb};border-radius:6px;background:${K.white};padding:8px 10px;color:${K.ink};${FONT}font-size:13px;${ring}">${head}<span>${label(id)}</span>${badges(s, id)}</div><div style="overflow-wrap:anywhere">${s.full[id] ?? ""}</div></div>`;
+function stageCard(s: LayoutState, id: string, P: Set<string>): string {
+  return fullCard(s, id, look(s, id, P), P);
 }
 
 /** The whole drawing: one line of HTML, no blank lines. */
@@ -417,7 +479,7 @@ export function renderLayout(s: LayoutState): string {
   const treeHtml = `<div style="overflow-x:auto;padding-bottom:6px">${tree(s, P)}</div>`;
   const stg = s.stg.filter((x) => !s.ghost.has(x));
   const stage = stg.length
-    ? `<div style="margin-top:22px;border-top:2px solid ${K.amb};padding-top:10px"><div style="font-size:12px;font-weight:600;color:${K.amb};margin-bottom:8px">On stage</div><div style="${G12}gap:12px">${stg.map((id) => `<div style="grid-column:span ${12 / stg.length}">${stageCard(s, id)}</div>`).join("")}</div></div>`
+    ? `<div style="margin-top:22px;border-top:2px solid ${K.amb};padding-top:10px"><div style="font-size:12px;font-weight:600;color:${K.amb};margin-bottom:8px">On stage</div><div style="${G12}gap:12px">${stg.map((id) => `<div style="grid-column:span ${12 / stg.length}">${stageCard(s, id, P)}</div>`).join("")}</div></div>`
     : "";
-  return `<style>${CSS}</style><div style="background:${K.panel};color:${K.ink};border-radius:8px;padding:14px;${FONT}">${head}${treeHtml}${stage}</div>`;
+  return `<style>${CSS}${CARD_CSS}</style><div style="background:${K.panel};color:${K.ink};border-radius:8px;padding:14px;${FONT}">${head}${treeHtml}${stage}</div>`;
 }

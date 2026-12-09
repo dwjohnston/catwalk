@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -12,12 +12,13 @@
  *
  */
 
-// The conversation as a markdown document (conversation.md): the graph drawn as
-// one HTML block, then every reply on the branch to the focus in full, as
-// markdown. Open it in any markdown preview (VS Code: Open Preview).
+// The conversation as a markdown document (conversation.md): the prompt
+// prefixes and commands, folded away at the top, then the graph drawn as one
+// HTML block. Every card holds its whole reply: nothing is repeated below the
+// graph. Open it in any markdown preview (VS Code: Open Preview).
 import { formatAddress } from "../address/address.ts";
-import { type Section, oneLine, walk, writeSections } from "../document/document.ts";
-import { type Graph, type Node, children, lineage, nodeOf, root, title } from "../graph/graph.ts";
+import { type Section, walk, writeDoc } from "../document/document.ts";
+import { type Graph, type Node, root, title } from "../graph/graph.ts";
 import { type LayoutState, type SecSpec, esc, renderLayout } from "../layout/layout.ts";
 import { graphColours } from "../layout/palette.ts";
 
@@ -33,15 +34,26 @@ export function inlineHtml(markdown: string): string {
     .trim();
 }
 
+/** A reply's sections, by their place in it. What a delete removed is left out: it is gone. */
 function secSpecs(list: Section[]): SecSpec[] {
-  return list.map((s, i) => (s.sections.length ? { id: String(i + 1), s: secSpecs(s.sections) } : { id: String(i + 1) }));
+  return list.flatMap((s, i) => {
+    if (s.ghost !== undefined) return [];
+    const kids = secSpecs(s.sections);
+    return [kids.length ? { id: String(i + 1), s: kids } : { id: String(i + 1) }];
+  });
 }
 
-function cardText(g: Graph, n: Node): string {
-  const writing = g.pending?.target === n.id && g.pending.op === "new";
-  const prompt = `<div style="color:${graphColours.muted}">› ${esc(oneLine(n.prompt, 90))}</div>`;
-  const reply = writing ? "<i>writing…</i>" : esc(oneLine(n.doc.preamble, 140));
-  return prompt + (reply ? `<div>${reply}</div>` : "");
+/** A card's title is the prompt it answers; its reply is the body. */
+function nodeTitle(n: Node): string {
+  const prompt = n.prompt.trim();
+  const t = prompt ? esc(prompt).replace(/\n+/g, "<br>") : esc(title(n));
+  return n.rev ? `${t} <span style="font-family:inherit;font-size:11px;color:${graphColours.muted}">· rev ${n.rev}</span>` : t;
+}
+
+function nodeText(g: Graph, n: Node): string {
+  if (g.pending?.target === n.id && g.pending.op === "new") return "<p><i>writing…</i></p>";
+  const chat = n.chat ? `<details><summary>Also said in the chat</summary>${inlineHtml(n.chat)}</details>` : "";
+  return inlineHtml(n.doc.preamble) + chat;
 }
 
 export function layoutState(g: Graph): LayoutState | undefined {
@@ -49,89 +61,64 @@ export function layoutState(g: Graph): LayoutState | undefined {
   if (!r) return undefined;
   const s: LayoutState = {
     root: r.id, par: {}, order: [], ghost: new Set(), secs: {}, st: {}, stg: [...g.staged],
-    stay: g.stay, focus: g.focus, prev: g.prev, text: {}, full: {},
+    stay: g.stay, focus: g.focus, prev: g.prev, title: {}, text: {}, size: {},
   };
-  for (const x of g.ghosts) {
-    if (!x.parent || !g.nodes[x.parent]) continue;
-    s.ghost.add(x.id);
-    s.par[x.id] = x.parent;
-  }
   for (const n of Object.values(g.nodes)) {
     if (n.parent) s.par[n.id] = n.parent;
     if (n.dead) s.st[n.id] = "d";
     else if (n.folded) s.st[n.id] = "c";
-    s.text[n.id] = cardText(g, n);
-    if (n.doc.sections.length) s.secs[n.id] = secSpecs(n.doc.sections);
+    s.title[n.id] = nodeTitle(n);
+    s.text[n.id] = nodeText(g, n);
+    s.size[n.id] = writeDoc(n.doc).length;
+    const specs = secSpecs(n.doc.sections);
+    if (specs.length) s.secs[n.id] = specs;
     for (const w of walk(n.doc)) {
+      if (w.section.ghost !== undefined) continue;
       const id = formatAddress({ node: n.id, path: w.path });
-      if (w.section.ghost !== undefined) s.st[id] = "x";
-      else if (w.section.folded) s.st[id] = "c";
-      const line = oneLine(w.section.body, 100);
-      s.text[id] = `${esc(w.section.heading)}${line ? `<div style="font-weight:400;color:${graphColours.muted}">${esc(line)}</div>` : ""}`;
+      if (w.section.folded) s.st[id] = "c";
+      s.title[id] = esc(w.section.heading);
+      s.text[id] = inlineHtml(w.section.body);
     }
   }
-  s.order = [...Object.keys(g.nodes), ...s.ghost].sort((a, b) => num(a) - num(b));
-  // headings inside a card start at ####, so they stay smaller than the page's own
-  for (const id of g.staged) if (g.nodes[id]) s.full[id] = inlineHtml([g.nodes[id].doc.preamble, writeSections(g.nodes[id].doc.sections, 3)].filter(Boolean).join("\n\n"));
+  s.order = Object.keys(g.nodes).sort((a, b) => num(a) - num(b));
   return s;
 }
 
-/** A reply's sections with their ids in the headings, starting at `####`. */
-function sectionsMd(nodeId: string, list: Section[], base: number[] = [], depth = 4): string {
-  return list
-    .map((s, i) => ({ s, path: [...base, i + 1] }))
-    .filter(({ s }) => s.ghost === undefined)
-    .map(({ s, path }) => {
-      const id = formatAddress({ node: nodeId, path });
-      if (s.folded) return `${"#".repeat(Math.min(6, depth))} ${id} · ${s.heading} <a id="${id}"></a>\n\n_folded_`;
-      return [`${"#".repeat(Math.min(6, depth))} ${id} · ${s.heading} <a id="${id}"></a>`, s.body, sectionsMd(nodeId, s.sections, path, depth + 1)].filter(Boolean).join("\n\n");
-    })
-    .join("\n\n");
-}
-
-function replyMd(g: Graph, n: Node): string {
-  const quote = n.prompt.split("\n").map((l) => `> ${l}`).join("\n");
-  const marks = [n.rev ? `rev ${n.rev}` : "", n.dead ? "dead" : "", g.staged.includes(n.id) ? "on stage" : ""].filter(Boolean).join(" · ");
-  const writing = g.pending?.target === n.id && g.pending.op === "new";
-  const body = writing ? "_Writing…_" : [n.doc.preamble, sectionsMd(n.id, n.doc.sections)].filter(Boolean).join("\n\n");
-  const chat = n.chat ? `\n\n<details><summary>Also said in the chat</summary>\n\n${n.chat}\n\n</details>` : "";
-  return `### ${n.id} · ${oneLine(title(n), 70)} <a id="${n.id}"></a>\n\n${marks ? `_${marks}_\n\n` : ""}${quote}\n\n${body || "_(empty)_"}${chat}`;
-}
-
-const HELP = [
-  "| Type | Reply goes |",
+/** Every prefix and command, as a table. docs/reference/ explains each in full. */
+export const HELP = [
+  "| Type | Does |",
   "| --- | --- |",
-  "| _(no prefix)_ | under the focus |",
-  "| `= …` | in place of the focus, as a revision |",
-  "| `@n4 …` | under n4 |",
-  "| `@n4= …`, `@n4.2= …` | in place of n4, or of section n4.2 |",
-  "| `^ …`, `^^ …` | under the focus's parent, grandparent |",
+  "| _(no prefix)_ | Reply under the focus. |",
+  "| `= …` | Revise the focus in place. |",
+  "| `@n4 …` | Reply under `n4`. |",
+  "| `@n4= …` | Revise `n4` in place. |",
+  "| `@n4.2= …` | Revise section `n4.2` in place. |",
+  "| `^ …`, `^^ …` | Reply under the focus's parent, grandparent. |",
+  "| `@n4` | Move the focus to `n4`, with no reply. |",
+  "| `:dead <set>` | Mark nodes as dead ends. |",
+  "| `:alive <set>` | Bring dead nodes back. |",
+  "| `:delete <range\\|set>` | Delete nodes with no replies below them, or sections. |",
+  "| `:delete --force <range\\|set>` | Delete nodes and every node below them. |",
+  "| `:splice <range\\|set>` | Remove nodes and join their replies to their parents. |",
+  "| `:squash <range>` | Squash a chain of nodes into one. |",
+  "| `:extract <sections> @<node>` | Move sections of one node into a new node under `<node>`. |",
+  "| `:fold <range\\|set>` | Fold nodes or sections away. They stay alive. |",
+  "| `:unfold <range\\|set>` | Unfold them. |",
+  "| `:stage [up to 3 nodes]` | Put nodes on stage, below the graph. With none, clear the stage. |",
+  "| `:stay <node\\|section>` | Revise it with every prompt, until `:unstay`. |",
+  "| `:unstay` | End the stay. |",
+  "| `:end` | End the active branch. |",
+  "| `:active <node>` | Make the branch through `<node>` the active one. |",
+  "| `:map` | Print the graph as text. |",
   "",
-  "Commands, with no model turn: `:dead` `:alive` `:delete [--force]` `:splice` `:squash` `:extract … @n2` `:fold` `:unfold` `:stage` `:stay` `:unstay` `:end` `:active` `:map`. Addresses: `n4`, `n4.2`, ranges `n1..n5`, sets `n1 n3`.",
+  "Addresses: a node `n4`, a section `n4.2`, a range `n1..n5`, a set `n1 n3`. Commands run with no model turn.",
 ].join("\n");
+
+const helpBlock = `<details><summary>Prompt prefixes and commands</summary>\n\n${HELP}\n\n</details>`;
 
 export function document(g: Graph): string {
   const s = layoutState(g);
-  const out = [`<!-- catwalk conversation "${g.name}". Written by catwalk: edits are overwritten. -->`, `# ${g.name}`];
-  if (!s) {
-    out.push("No replies yet. Type a prompt to start.", "## Prefixes", HELP);
-    return `${out.join("\n\n")}\n`;
-  }
-  out.push(renderLayout(s));
-  const branch = lineage(g, g.focus ? nodeOf(g.focus) : null).reverse();
-  if (branch.length) {
-    out.push("## The branch to the focus");
-    for (const id of branch) out.push(replyMd(g, g.nodes[id]!));
-    const below = children(g, branch[branch.length - 1]!).filter((c) => !c.dead);
-    if (below.length) out.push(`_Below the focus: ${below.map((c) => `[${c.id}](#${c.id})`).join(", ")}._`);
-  } else {
-    out.push(`## No focus\n\nThe focus was lost${g.prev ? ` (it was on ${g.prev})` : ""}. Move it with \`@n4\` before the next prompt.`);
-  }
-  const staged = g.staged.filter((id) => g.nodes[id] && !branch.includes(id));
-  if (staged.length) {
-    out.push("## On stage");
-    for (const id of staged) out.push(replyMd(g, g.nodes[id]!));
-  }
-  out.push("## Prefixes", HELP);
+  const out = [`<!-- catwalk conversation "${g.name}". Written by catwalk: edits are overwritten. -->`, `# ${g.name}`, helpBlock];
+  out.push(s ? renderLayout(s) : "No replies yet. Type a prompt to start.");
   return `${out.join("\n\n")}\n`;
 }

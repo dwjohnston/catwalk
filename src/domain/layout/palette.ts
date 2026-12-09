@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLguyVCkUbTCPzphcYQ
+ * Session Id: session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -12,52 +12,68 @@
  *
  */
 
-// The graph view's colours, from the docs' "Night Strut" theme ("Miami Night"
-// palette, docs/.vitepress/theme/brand.ts). palette.test.ts checks the named
-// colours still match brand.ts. The tints are Mint, Lavender and Flamingo laid
-// over Pavement, as solid colours because the drawing is plain inline styles.
+// The graph view's colours: the "Electric Blue" palette from the Night Strut
+// board, dark mode, as the approved node mockup ("Node from markdown") draws
+// it. The docs theme keeps "Miami Night" (docs/.vitepress/theme/brand.ts).
 
-/** The Night Strut colours the graph uses, as brand.ts names them. */
-export const nightStrut = {
-  night: "#0e0b1a",
-  nightAlt: "#120e21",
-  pavement: "#1b1628",
-  border: "#4a3f5e",
-  pink: "#ff5c8a",
-  mint: "#2ee6c5",
-  lavender: "#c7a6ff",
-  blush: "#ffe9f1",
-  dusk: "#a499b5",
+/** The Electric Blue colours, by the names the node mockup gives them. */
+export const electricBlue = {
+  bg: "#070b18",
+  card: "#111829",
+  ink: "#eaf2ff",
+  mut: "#b8c4dc",
+  line: "#33405e",
+  acc: "#4a85ff",
+  pink: "#ff6fb5",
+  chip: "#1c2540",
+  code: "#0a1020",
+  codeink: "#d6e4ff",
+  onacc: "#070b18",
+  tint: "#13203a",
+  stay: "#45f0ff",
+  staybg: "#0f2430",
+  stgbg: "#2a1430",
+  /** The focus glow. */
+  gc: "rgba(74,133,255,.35)",
+  /** The stayed glow. */
+  sc: "rgba(69,240,255,.3)",
 } as const;
+
+const E = electricBlue;
 
 /** Every colour in the graph view, by the role it plays. */
 export const graphColours = {
   /** The panel the drawing sits on. */
-  panel: nightStrut.night,
-  /** A card or section, and text drawn on Mint or Lavender. */
-  card: nightStrut.pavement,
-  /** Text, and the border of a card off the branch. */
-  ink: nightStrut.blush,
-  /** Secondary text: prompts, counts, notes. */
-  muted: nightStrut.dusk,
+  panel: E.bg,
+  /** A card, and text drawn on a pill. */
+  card: E.card,
+  /** Text. */
+  ink: E.ink,
+  /** Secondary text: prompts, counts, notes, section numbers. */
+  muted: E.mut,
   /** Connector lines and quiet borders. */
-  line: nightStrut.border,
+  line: E.line,
   /** The focus and the branch to it. */
-  focus: nightStrut.mint,
-  /** A card on the branch to the focus: Mint at 16% over Pavement. */
-  focusTint: "#1e3741",
-  /** A stayed card: Mint at 32% over Pavement. */
-  stayTint: "#21595a",
-  /** Staged nodes and the stage. The theme has no yellow, so not amber. */
-  stage: nightStrut.lavender,
-  /** A staged card: Lavender at 16% over Pavement. */
-  stageTint: "#372d4a",
+  focus: E.acc,
+  /** A card on the branch to the focus. */
+  focusTint: E.tint,
+  /** A stayed card's border and pill. */
+  stay: E.stay,
+  /** A stayed card. */
+  stayTint: E.staybg,
+  /** Staged nodes and the stage. */
+  stage: E.pink,
+  /** A staged card. */
+  stageTint: E.stgbg,
   /** A dead end: sunk below the cards. */
-  dead: nightStrut.nightAlt,
-  /** What a delete removed. */
-  deleted: nightStrut.pink,
-  /** A deleted card: Flamingo at 16% over Pavement. */
-  deletedTint: "#402138",
-  /** The "Also here" strip. */
-  strip: nightStrut.nightAlt,
+  dead: E.code,
+  /** The "Also here" strip, and the node id tile off the branch. */
+  strip: E.chip,
+  /** Code blocks inside a card. */
+  code: E.code,
+  codeInk: E.codeink,
+  /** Text on a lit tile or pill. */
+  onAccent: E.onacc,
+  focusGlow: E.gc,
+  stayGlow: E.sc,
 } as const;

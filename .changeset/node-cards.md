@@ -1,0 +1,12 @@
+---
+"catwalk": minor
+---
+
+The conversation view is redrawn (issue #10):
+
+- Each node is an Electric Blue capsule card, titled with its prompt, holding its whole reply. A long reply fades out under "Show the whole reply". Only folding hides text.
+- Sections are a hanging outline, with their ids in a gutter, in place of boxes.
+- Replies aren't repeated below the graph.
+- The prompt prefixes and commands are a full table, folded away at the top.
+- What a delete removes is gone from the view at once.
+- `/catwalk prompt` creates `.catwalk/prompt.md`, which replaces catwalk mode's instructions to the agent. `/catwalk prompt reset` goes back to the built-in ones.

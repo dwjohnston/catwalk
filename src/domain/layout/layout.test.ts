@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -19,44 +19,59 @@ import * as proto from "./prototype/iteration4.js";
 
 type Scenario = { id: string; title: string };
 const scenarios = proto.ALL as unknown as Scenario[];
-const load = (sc: Scenario) => ({ ...(proto.load(sc) as unknown as LayoutState), text: {}, full: {} });
+const load = (sc: Scenario) => ({ ...(proto.load(sc) as unknown as LayoutState), title: {}, text: {}, size: {} });
 const refTree = proto.refTree as (s: unknown) => string;
 
-/** The prototype's light colours, and the Night Strut colour we draw each one in. */
+/** The prototype's light colours, and the Electric Blue colour we draw each one in, outside the cards. */
 const recolour: Record<string, string> = {
   "#14161a": C.ink,
   "#5b6168": C.muted,
   "#9aa3a8": C.line,
   "#0b5d63": C.focus,
-  "#dcecec": C.focusTint,
-  "#9ccfd1": C.stayTint,
   "#a15c00": C.stage,
-  "#f8ecd9": C.stageTint,
-  "#eceeef": C.dead,
-  "#b3261e": C.deleted,
-  "#fdecea": C.deletedTint,
+  "#b3261e": C.stage,
   "#ffffff": C.card,
+  "#eceeef": C.dead,
   "#f6f7f8": C.strip,
 };
 
 /**
- * The prototype draws grey bars where the text goes, says "0 hidden" on a folded section with none,
- * and is drawn in its own light colours.
+ * The cards follow the approved node mockup, not the prototype, so each card is
+ * replaced by a mark on both sides: what is compared is where the cards go and
+ * the lines between them. A card is the one div after its cell's opening tag.
  */
+function maskCards(html: string): string {
+  const open = /(grid-row:1;padding:0 3px">)<div/g;
+  let out = "", from = 0;
+  for (let m = open.exec(html); m; m = open.exec(html)) {
+    const start = m.index + m[1]!.length;
+    let depth = 0, i = start;
+    const tag = /<div\b|<\/div>/g;
+    tag.lastIndex = start;
+    for (let t = tag.exec(html); t; t = tag.exec(html)) {
+      depth += t[0] === "</div>" ? -1 : 1;
+      if (!depth) {
+        i = t.index + t[0].length;
+        break;
+      }
+    }
+    out += `${html.slice(from, start)}[card]`;
+    from = i;
+    open.lastIndex = i;
+  }
+  return out + html.slice(from);
+}
+
 const ref = (s: unknown) =>
-  refTree(s)
-    .replace(/<div style="height:6px;border-radius:3px;background:#d6dadd;margin-top:6px;width:\d+%"><\/div>/g, "")
-    .replace(/>0 hidden</g, ">folded<")
-    .replace(/#[0-9a-f]{6}\b/g, (hex) => {
-      const to = recolour[hex];
-      if (!to) throw new Error(`The prototype uses ${hex}, which has no Night Strut colour`);
-      return to;
-    });
-/** We link each id to its full text below the graph. */
-const ours = (s: LayoutState) => renderTree(s).replace(/<a href="#[^"]*" style="color:inherit;text-decoration:none">([^<]*)<\/a>/g, "$1");
+  maskCards(refTree(s)).replace(/#[0-9a-f]{6}\b/g, (hex) => {
+    const to = recolour[hex];
+    if (!to) throw new Error(`The prototype uses ${hex} outside its cards, which has no Electric Blue colour`);
+    return to;
+  });
+const ours = (s: LayoutState) => maskCards(renderTree(s));
 
 for (const sc of scenarios) {
-  test(`scenario ${sc.id} (${sc.title}) is drawn as the approved prototype draws it`, () => {
+  test(`scenario ${sc.id} (${sc.title}) is laid out as the approved prototype lays it out`, () => {
     const s = load(sc);
     expect(ours(s)).toBe(ref(s));
   });

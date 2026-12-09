@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLmRGU35j1sVpkvT78X
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -89,7 +89,7 @@ The stage holds up to three nodes, drawn side by side at full size under **On st
 
 ## Deleted nodes
 
-`:delete` removes nodes for good. The view draws them once more, dashed, so you can see what went, then drops them after your next command or prompt.
+`:delete` removes nodes for good, and they're gone from the view at once.
 
 ## Hidden nodes and lost focus
 

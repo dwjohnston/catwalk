@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLmRGU35j1sVpkvT78X
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -66,7 +66,7 @@ Folds `n2` to `n4` out of the way. A folded node is still alive: it shows as a c
 :delete n4.2
 ```
 
-Deletes `n6`, or section `n4.2` with its sub-sections. The view shows what was deleted once, dashed, then drops it. The root can't be deleted.
+Deletes `n6`, or section `n4.2` with its sub-sections. It's gone from the view at once. The root can't be deleted.
 
 If `n6` has replies below it, use one of these instead:
 
