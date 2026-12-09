@@ -113,19 +113,17 @@ const DISPLAY = "font-family:Righteous,Inter,system-ui,sans-serif;font-weight:40
 
 // ---------------- cards: Electric Blue capsules, from the approved node mockup ("Node from markdown", shape B) ----------------
 /** How a node or section is lit: the first that applies wins. */
-type Look = "stay" | "focus" | "staged" | "was" | "branch" | "plain";
+type Look = "stay" | "focus" | "staged" | "branch" | "plain";
 function look(s: LayoutState, id: string, P: Set<string>): Look {
   if (s.stay === id) return "stay";
   if (s.focus === id) return "focus";
   if (s.stg.includes(id)) return "staged";
-  if (s.prev === id) return "was";
   return P.has(id) ? "branch" : "plain";
 }
 const LOOK: Record<Look, { border: string; bg: string; glow: string; tile: string; tileInk: string; tileGlow: string; tileBorder?: string }> = {
   stay: { border: `2px solid ${C.stay}`, bg: C.stayTint, glow: `0 0 22px ${C.stayGlow}`, tile: C.stay, tileInk: C.onAccent, tileGlow: `0 0 12px ${C.stayGlow}` },
   focus: { border: `2px solid ${C.focus}`, bg: C.focusTint, glow: `0 0 0 1px ${C.focusGlow},0 0 22px ${C.focusGlow}`, tile: C.focus, tileInk: C.onAccent, tileGlow: `0 0 12px ${C.focus}` },
   staged: { border: `2px solid ${C.stage}`, bg: C.card, glow: "none", tile: C.stage, tileInk: C.onAccent, tileGlow: "none" },
-  was: { border: `1.5px dashed ${C.focus}`, bg: C.card, glow: "none", tile: C.strip, tileInk: C.ink, tileGlow: "none" },
   branch: { border: `1.5px solid ${C.focus}`, bg: C.focusTint, glow: "none", tile: "transparent", tileInk: C.focus, tileGlow: `0 0 4px ${C.branchGlow}`, tileBorder: `1px solid ${C.focus}` },
   plain: { border: `1px solid ${C.line}`, bg: C.card, glow: "none", tile: C.strip, tileInk: C.ink, tileGlow: "none" },
 };
@@ -136,7 +134,6 @@ function badges(s: LayoutState, id: string) {
   if (s.focus === id) b += pill("* focus", C.focus, C.onAccent);
   if (s.stay === id) b += pill("= stayed", C.stay, C.onAccent);
   if (s.stg.includes(id)) b += pill("◆ staged", C.stage, C.onAccent);
-  if (s.prev === id && s.focus !== id) b += pill("was *", "transparent", C.focus, `border:1px dashed ${C.focus};line-height:16px`);
   return b;
 }
 const tile = (id: string, l: Look, extra = "") => {
