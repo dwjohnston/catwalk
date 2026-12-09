@@ -30,13 +30,13 @@ export const electricBlue = {
   codeink: "#d6e4ff",
   onacc: "#070b18",
   tint: "#13203a",
-  stay: "#45f0ff",
-  staybg: "#0f2430",
+  stay: "#4ade80",
+  staybg: "#0f2a1c",
   stgbg: "#2a1430",
   /** The focus glow. */
   gc: "rgba(74,133,255,.35)",
   /** The stayed glow. */
-  sc: "rgba(69,240,255,.3)",
+  sc: "rgba(74,222,128,.3)",
   /** acc, a little dimmer: not in the mockup. */
   accdim: "#264a91",
   /** An orange glow, not in the mockup: the node id tile on the branch. */
