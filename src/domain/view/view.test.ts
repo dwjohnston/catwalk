@@ -53,3 +53,17 @@ test("the whole prompt stays in the card, folded, when the title cuts it", () =>
   applyReply(h, "Hello.", "2026-01-01T00:00:00Z");
   expect(document(h)).not.toContain("Full prompt");
 });
+
+test("a mermaid block becomes a .mermaid element, which the preview draws", () => {
+  const html = document_of("Every request takes one of three paths.\n\n```mermaid\nflowchart TD\n  R[Request] --> K{API key?}\n```\n\nDone.");
+  expect(html).toContain('<pre class="mermaid">flowchart TD&#10;  R[Request] --&gt; K{API key?}&#10;</pre>');
+  expect(html).not.toContain("language-mermaid");
+});
+
+function document_of(reply: string): string {
+  const g = newGraph("t");
+  const n = newNode(g, null, "q", "2026-01-01T00:00:00Z");
+  g.pending = { op: "new", target: n.id, prompt: "q", draftHash: "" };
+  applyReply(g, reply, "2026-01-01T00:00:00Z");
+  return document(g);
+}

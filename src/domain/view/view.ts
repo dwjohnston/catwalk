@@ -24,9 +24,13 @@ import { graphColours } from "../layout/palette.ts";
 
 const num = (id: string) => Number(id.slice(1));
 
-/** Markdown to HTML on one line, so it can sit inside the graph's HTML block. */
+/**
+ * Markdown to HTML on one line, so it can sit inside the graph's HTML block. A ```mermaid block
+ * becomes `<pre class="mermaid">`: VS Code's preview (built in since 1.121, or the Markdown Preview
+ * Mermaid Support extension before it) draws every `.mermaid` element, even inside raw HTML.
+ */
 export function inlineHtml(markdown: string): string {
-  const html = Bun.markdown.html(markdown);
+  const html = Bun.markdown.html(markdown).replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g, '<pre class="mermaid">$1</pre>');
   return html
     .split(/(<pre[\s\S]*?<\/pre>)/)
     .map((part, i) => (i % 2 ? part.replace(/\n/g, "&#10;") : part.replace(/\s*\n\s*/g, " ")))
