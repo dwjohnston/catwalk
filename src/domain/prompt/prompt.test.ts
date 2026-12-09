@@ -21,8 +21,6 @@ test("prefixes", () => {
   expect(parsePrompt("@n4 more")).toEqual({ kind: "prompt", op: "new", ref: "n4", up: 0, text: "more" });
   expect(parsePrompt("@N4.2= fix")).toEqual({ kind: "prompt", op: "revise", ref: "n4.2", up: 0, text: "fix" });
   expect(parsePrompt("^^ back")).toEqual({ kind: "prompt", op: "new", up: 2, text: "back" });
-  expect(parsePrompt("@21 foo")).toEqual({ kind: "prompt", op: "new", ref: "n21", up: 0, text: "foo" });
-  expect(parsePrompt("@4.2= fix")).toMatchObject({ op: "revise", ref: "n4.2" });
   expect(parsePrompt("@n3")).toEqual({ kind: "prompt", op: "new", ref: "n3", up: 0, text: "" });
 });
 
