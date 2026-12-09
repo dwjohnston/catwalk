@@ -22,7 +22,7 @@ The plugin isn't published to npm. This repository is its own plugin marketplace
 ### Claude Code
 
 ```bash
-claude plugin marketplace add dwjohnston/catwalk
+claude plugin marketplace add dwjohnston/catwalk#latest
 ```
 
 ```bash
@@ -32,7 +32,7 @@ claude plugin install catwalk@catwalk
 ### GitHub Copilot CLI
 
 ```bash
-copilot plugin marketplace add dwjohnston/catwalk
+copilot plugin marketplace add dwjohnston/catwalk#latest
 ```
 
 ```bash
@@ -40,6 +40,20 @@ copilot plugin install catwalk@catwalk
 ```
 
 Both run the same hooks and the same `/catwalk` command. Copilot support has been tested with Copilot CLI 1.0.123.
+
+`#latest` is the newest release, not `main`. To stay on one release, add the marketplace at its tag instead, such as `dwjohnston/catwalk#v0.2.0`.
+
+To update to the newest release, refresh the marketplace, then the plugin:
+
+```bash
+claude plugin marketplace update catwalk
+```
+
+```bash
+claude plugin update catwalk@catwalk
+```
+
+In Copilot CLI, run `copilot plugin marketplace update catwalk`, then `copilot plugin update catwalk`.
 
 ## Use
 

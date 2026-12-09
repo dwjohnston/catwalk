@@ -13,7 +13,8 @@ name: Release
 # catwalk is not published to npm. Users install the plugin from git, so a release is:
 # - Changesets keeps a "🚀 Release Version x.y.z" PR open. Its `version` script bumps
 #   package.json, writes CHANGELOG.md, and copies the version into .claude-plugin/plugin.json.
-# - Merging that PR tags vx.y.z, creates a GitHub Release from the changelog, and deploys the docs.
+# - Merging that PR tags vx.y.z, creates a GitHub Release from the changelog, moves the
+#   `latest` tag (what users install) to that commit, and deploys the docs.
 on:
   push:
     branches:
