@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "catwalk": {
+      "source": { "source": "directory", "path": "./" }
+    }
+  },
+  "enabledPlugins": {
+    "catwalk@catwalk": true
+  }
+}
