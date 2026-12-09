@@ -167,8 +167,10 @@ function sec(s: LayoutState, full: string, o: SecSpec, P: Set<string>, top: bool
   const l = look(s, full, P);
   const lit = l !== "plain" && l !== "branch";
   const accent = l === "stay" ? C.stay : l === "staged" ? C.stage : C.focus;
-  const box = `position:relative;padding-left:46px;font-size:12.5px;${top ? `margin-top:10px;padding-top:8px;border-top:1px solid ${C.line};` : "margin-top:7px;"}${lit ? `background:${LOOK[l].bg};border-radius:6px;box-shadow:inset 2px 0 0 ${accent};padding-bottom:4px;padding-right:4px;` : ""}`;
-  const sid = `<span style="position:absolute;left:${lit ? 6 : 0}px;width:40px;font-size:11px;line-height:1.6;color:${l === "plain" ? C.muted : accent};font-variant-numeric:tabular-nums;${l === "plain" ? "" : "font-weight:600;"}">${full}</span>`;
+  // the id gutter grows for long ids like n2.1.10, so they don't wrap
+  const gutter = Math.max(46, Math.ceil(full.length * 6.5) + 8);
+  const box = `position:relative;padding-left:${gutter}px;font-size:12.5px;${top ? `margin-top:10px;padding-top:8px;border-top:1px solid ${C.line};` : "margin-top:7px;"}${lit ? `background:${LOOK[l].bg};border-radius:6px;box-shadow:inset 2px 0 0 ${accent};padding-bottom:4px;padding-right:4px;` : ""}`;
+  const sid = `<span style="position:absolute;left:${lit ? 6 : 0}px;width:${gutter - 6}px;white-space:nowrap;font-size:11px;line-height:1.6;color:${l === "plain" ? C.muted : accent};font-variant-numeric:tabular-nums;${l === "plain" ? "" : "font-weight:600;"}">${full}</span>`;
   const head = (mark: string, extra: string) => `<div style="display:flex;gap:6px;align-items:baseline;flex-wrap:wrap">${sid}<span style="${DISPLAY}font-weight:700;font-size:12.5px;line-height:1.25">${mark}${s.title[full] ?? ""}</span>${badges(s, full)}${extra}</div>`;
   if (k === "d") return `<div style="${box}color:${C.muted}">${head("✕ ", muted("dead end"))}</div>`;
   if (k === "c") {
