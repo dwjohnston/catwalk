@@ -43,7 +43,33 @@ export const electricBlue = {
   oc: "rgba(255,153,51,.6)",
 } as const;
 
-const E = electricBlue;
+/**
+ * EXPERIMENT, not approved: a light version of Electric Blue, so the
+ * maintainer can see the graph in light mode. Same names as electricBlue.
+ */
+export const electricBlueLight = {
+  bg: "#f4f7fd",
+  card: "#ffffff",
+  ink: "#0d1630",
+  mut: "#4f5d7a",
+  line: "#c5cfe3",
+  acc: "#1f5ad8",
+  pink: "#be185d",
+  chip: "#e6ecf8",
+  code: "#eef2fa",
+  codeink: "#1b2a4d",
+  onacc: "#ffffff",
+  tint: "#e8f0ff",
+  stay: "#15803d",
+  staybg: "#e6f7ec",
+  stgbg: "#fbe8f3",
+  gc: "rgba(31,90,216,.25)",
+  sc: "rgba(21,128,61,.22)",
+  accdim: "#8fb0f5",
+  oc: "rgba(230,120,0,.45)",
+} as const satisfies Record<keyof typeof electricBlue, string>;
+
+const E = electricBlueLight;
 
 /** Every colour in the graph view, by the role it plays. */
 export const graphColours = {
