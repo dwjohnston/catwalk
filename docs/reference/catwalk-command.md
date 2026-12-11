@@ -17,18 +17,16 @@ Written from the spec in [issue #5](https://github.com/dwjohnston/catwalk/issues
 
 Type `/catwalk …` in Claude Code or GitHub Copilot CLI. It runs in the prompt hook, with no model turn. Asked in plain words, such as "never commit", the agent runs it through the plugin's `catwalk` skill.
 
-| Command | Does |
-| --- | --- |
-| `/catwalk` | Shows help, and whether catwalk mode is on, the commit setting and the current conversation. |
-| `/catwalk on` | Turns catwalk mode on. |
-| `/catwalk off` | Turns catwalk mode off. |
-| `/catwalk set commit never` | Stops the agent from committing. |
-| `/catwalk set commit always` | Makes the agent commit before it ends a turn. |
-| `/catwalk set commit off` | Neither. This is the default. |
-| `/catwalk new <conversation>` | Starts a new conversation. |
-| `/catwalk switch <conversation>` | Switches to another conversation. |
-| `/catwalk prompt` | Says where catwalk mode's instructions to the agent are, for you to edit. |
-| `/catwalk prompt reset` | Puts the built-in instructions back. |
+| Command                          | Does                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------- |
+| `/catwalk`                       | Shows help, and information about what modes are on                       |
+| `/catwalk on`                    | Turn catwalk mode on.                                                     |
+| `/catwalk off`                   | Turn catwalk mode off.                                                    |
+| `/catwalk set commit never`      | Stops the agent from committing.                                          |
+| `/catwalk set commit always`     | Makes the agent commit before it ends a turn.                             |
+| `/catwalk set commit off`        | Neither. This is the default.                                             |
+| `/catwalk new <conversation>`    | Start a new conversation.                                                 |
+| `/catwalk switch <conversation>` | Switch to another conversation.                                           |
 
 A change reaches a running session with its next prompt, or with its next tool call if you made it mid-turn.
 
@@ -40,10 +38,10 @@ With catwalk mode on, replies go into the conversation graph and the chat gets o
 
 The commit setting is enforced by hooks, so it holds even if the agent forgets.
 
-| Value | The agent |
-| --- | --- |
-| `never` | Can't run `git commit`, `push`, `merge`, `rebase`, `cherry-pick`, `revert`, `am` or `tag`. |
-| `off` | Commits, or doesn't, as it would without catwalk. |
+| Value    | The agent                                                                                                |
+| -------- | -------------------------------------------------------------------------------------------------------- |
+| `never`  | Can't run `git commit`, `push`, `merge`, `rebase`, `cherry-pick`, `revert`, `am` or `tag`.               |
+| `off`    | Commits, or doesn't, as it would without catwalk.                                                        |
 | `always` | Can't end a turn while a file it edited that turn is uncommitted. It's sent back to commit, once a turn. |
 
 ## `/catwalk new` and `/catwalk switch` {#catwalk-new-switch}
@@ -59,22 +57,6 @@ A project can hold several conversations, each its own graph with its own `conve
 ```
 
 Each conversation is a folder under `.catwalk/conversations/`, named after it.
-
-## `/catwalk prompt` {#catwalk-prompt}
-
-catwalk mode tells the agent how to work in the graph: write the reply into the draft, use `##` headings for sections, keep the chat to one line. That text is in `.catwalk/prompt.md`, written with the built-in instructions when catwalk first sets up `.catwalk/`. Edit it, and your text is what the agent gets from your next prompt. Keep the parts about the draft, or replies won't reach the graph.
-
-```text
-/catwalk prompt
-```
-
-tells you where the file is.
-
-```text
-/catwalk prompt reset
-```
-
-puts the built-in instructions back in it. Like everything in `.catwalk/`, the file is yours alone and isn't committed.
 
 ## From a terminal
 

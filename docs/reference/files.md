@@ -21,7 +21,6 @@ catwalk keeps everything in a `.catwalk/` folder at the root of your project. Th
 .catwalk/
   .gitignore                  ignores everything in .catwalk/
   state.json                  whether catwalk mode is on, the commit setting, the current conversation
-  prompt.md                   catwalk mode's instructions to the agent, yours to edit (/catwalk prompt)
   sessions/
     <session-id>.json         per agent session: what it was told, the files it edited this turn
   conversations/

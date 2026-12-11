@@ -283,22 +283,6 @@ test("what a delete removes is gone from the view at once", async () => {
   expect(v).toContain(">n1.1</span>");
 });
 
-test(".catwalk/prompt.md: written with the built-in instructions, and the user's edits replace them", async () => {
-  const t = setup();
-  const run = (...argv: string[]) => runCatwalk(t.d, argv, ROOT);
-  await run("on");
-  const file = `${ROOT}/.catwalk/prompt.md`;
-  expect(await t.fs.read(file)).toContain("catwalk mode is on");
-  expect((await run("prompt")).out).toContain(".catwalk/prompt.md");
-  await t.fs.write(file, "## my catwalk\n\nWrite haiku into the draft.");
-  const ctx = context(await t.prompt("q1"));
-  expect(ctx).toContain("Write haiku into the draft.");
-  expect(ctx).not.toContain("## catwalk mode is on");
-  expect((await run("prompt", "reset")).ok).toBe(true);
-  expect(await t.fs.read(file)).toContain("## catwalk mode is on");
-  expect(JSON.parse((await t.fs.read(`${ROOT}/.catwalk/state.json`))!)).not.toHaveProperty("prompt");
-  expect(context(await t.prompt("q2"))).toContain("## catwalk mode is on");
-});
 
 test("SessionStart gives the agent the conversation from the first reply to the focus", async () => {
   const t = setup();

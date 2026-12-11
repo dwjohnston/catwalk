@@ -17,7 +17,7 @@
 import { relative } from "node:path";
 import * as conv from "./conversation.ts";
 import type { Deps } from "./deps.ts";
-import { type CommitAxis, ensureDir, findRoot, promptPath, readState, writeBuiltInPrompt, writeState } from "./state.ts";
+import { type CommitAxis, findRoot, readState, writeState } from "./state.ts";
 
 export const USAGE = `/catwalk                         help and info
 /catwalk on                      turn catwalk mode on: replies go into a conversation graph
@@ -26,15 +26,13 @@ export const USAGE = `/catwalk                         help and info
 /catwalk set commit always       don't end a turn while a file edited this turn is uncommitted
 /catwalk set commit off          neither
 /catwalk new <conversation>      start a new conversation
-/catwalk switch <conversation>   switch to another conversation
-/catwalk prompt                  where catwalk mode's instructions to the agent are: .catwalk/prompt.md
-/catwalk prompt reset            put the built-in instructions back in it`;
+/catwalk switch <conversation>   switch to another conversation`;
 
 const NAME = /^[\w.-]{1,64}$/;
 
 async function info(d: Deps, root: string): Promise<string> {
   const s = await readState(d, root);
-  const lines = [`catwalk · ${root}`, `  catwalk mode  ${s.on ? "on" : "off"}`, `  commit        ${s.commit ?? "off"}`, `  prompt        ${relative(root, promptPath(root))}`];
+  const lines = [`catwalk · ${root}`, `  catwalk mode  ${s.on ? "on" : "off"}`, `  commit        ${s.commit ?? "off"}`];
   if (s.on) lines.push(...(await conv.status(d, root)));
   return [...lines, "", USAGE, "", conv.HELP].join("\n");
 }
@@ -78,18 +76,6 @@ export async function runCatwalk(d: Deps, argv: string[], start: string): Promis
       else next.commit = b as CommitAxis;
       await writeState(d, root, next);
       return done(`commit → ${b}`);
-    }
-    case "prompt": {
-      const file = promptPath(root);
-      const shown = relative(root, file);
-      if (a === "reset" && !b) {
-        await ensureDir(d, root);
-        await writeBuiltInPrompt(d, root);
-        return done(`${shown} holds the built-in instructions again.`);
-      }
-      if (a) return fail("usage: /catwalk prompt [reset]");
-      await ensureDir(d, root);
-      return done(`catwalk mode's instructions to the agent are in ${shown}. Edit it: changes apply from the next prompt. /catwalk prompt reset puts the built-in ones back.`);
     }
     case "new":
     case "switch": {

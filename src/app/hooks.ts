@@ -57,7 +57,7 @@ const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit", "crea
 const SHELL_TOOLS = new Set(["Bash", "bash", "shell"]);
 const filePathOf = (ti: Input) => ti.file_path ?? ti.filePath ?? ti.path ?? ti.notebook_path;
 
-const settingsKey = (s: State) => hash({ on: s.on, commit: s.commit ?? null, conversation: s.conversation, prompt: s.prompt ?? null });
+const settingsKey = (s: State) => hash({ on: s.on, commit: s.commit ?? null, conversation: s.conversation });
 
 function changedNotice(s: State, cli: string): string {
   const text = instructions(s, cli);
