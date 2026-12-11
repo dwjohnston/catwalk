@@ -16,9 +16,10 @@
 //
 //   bun scripts/snapshot-viewer/server.ts [--dir <snapshots>] [--port <n>]
 //
-// GET /?s=<name>&vp=<w>x<h>&d=<depth>
-//                     the viewer: a bar to pick the snapshot, screen size and
-//                     scroll depth, over an iframe of that size showing /frame
+// GET /?s=<name>&shot=<w>x<h>-y<scroll>
+//                     the viewer: a bar to pick the snapshot and one of its
+//                     screenshots (from its screenshots.json), over an iframe
+//                     of that size scrolled to that depth, showing /frame
 // GET /frame?s=<name> the snapshot's graph alone: what screenshots capture
 // GET /api/snapshots  the snapshot names, sorted, as JSON
 //
@@ -28,7 +29,7 @@ import { join, resolve } from "node:path";
 import { type Graph, newGraph } from "../../src/domain/graph/graph.ts";
 import { esc, renderLayout } from "../../src/domain/layout/layout.ts";
 import { layoutState } from "../../src/domain/view/view.ts";
-import { DEPTHS, VIEWPORTS } from "./presets.ts";
+import { type Shot, SHOTS_FILE, readShots, shotName } from "./shots.ts";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const MERMAID = join(ROOT, "node_modules/mermaid/dist/mermaid.min.js");
@@ -94,11 +95,12 @@ ${body}
 }
 
 /** The bar and the sized iframe. Its state lives in the URL, so a view can be linked. */
-function viewer(names: string[], current: string | undefined): string {
+function viewer(names: string[], current: string | undefined, shots: Shot[], shotsError?: string): string {
   const options = names.map((n) => `<option value="${esc(n)}"${n === current ? " selected" : ""}>${esc(n)}</option>`).join("");
-  const sizes = [...VIEWPORTS.map((v) => `${v.width}x${v.height}`), "fit"];
-  const sizeButtons = sizes.map((v) => `<button data-vp="${v}">${v === "fit" ? "Fit window" : v.replace("x", "×")}</button>`).join("");
-  const depthButtons = DEPTHS.map((d) => `<button data-d="${d.name}" data-at="${d.at}">${d.name}</button>`).join("");
+  const shotButtons = shots
+    .map((s) => `<button data-shot="${shotName(s)}" data-w="${s.width}" data-h="${s.height}" data-y="${s.scroll}">${s.width}×${s.height} ↓${s.scroll}</button>`)
+    .join("");
+  const none = shotsError ? `<em class="err">${esc(shotsError)}</em>` : shots.length ? "" : `<em>no ${SHOTS_FILE}</em>`;
   const src = current ? `/frame?s=${encodeURIComponent(current)}` : "about:blank";
   return `<!DOCTYPE html>
 <html lang="en">
@@ -113,6 +115,7 @@ function viewer(names: string[], current: string | undefined): string {
   .group > span { opacity: .7; margin-right: 4px; }
   select, button { font: inherit; padding: 3px 8px; border-radius: 4px; border: 1px solid #555; background: #2c3242; color: #fff; cursor: pointer; }
   button[aria-pressed="true"] { background: #2f7cf6; border-color: #2f7cf6; }
+  .bar em { opacity: .7; } .bar .err { color: #ff8a8a; opacity: 1; }
   .info { opacity: .7; font-size: 12px; margin-left: auto; font-variant-numeric: tabular-nums; }
   .stage { flex: 1; overflow: auto; padding: 16px; }
   iframe { display: block; margin: 0 auto; border: 0; background: #f4f5f8; box-shadow: 0 2px 12px #0006; }
@@ -122,8 +125,7 @@ function viewer(names: string[], current: string | undefined): string {
 <body>
 <nav class="bar">
   <div class="group"><span>Snapshot</span><select id="snap">${options}</select></div>
-  <div class="group" id="vps"><span>Screen</span>${sizeButtons}</div>
-  <div class="group" id="depths"><span>Scroll</span>${depthButtons}</div>
+  <div class="group" id="shots"><span>Screenshot</span>${shotButtons}${none}<button data-shot="fit">Fit window</button></div>
   <span class="info" id="info"></span>
 </nav>
 <div class="stage"><iframe id="frame" src="${src}" title="snapshot"></iframe></div>
@@ -131,16 +133,9 @@ function viewer(names: string[], current: string | undefined): string {
   const q = new URLSearchParams(location.search);
   const frame = document.getElementById("frame");
   const info = document.getElementById("info");
-  let vp = q.get("vp") || ${JSON.stringify(sizes[0])};
-  let d = q.get("d") || "top";
+  const buttons = [...document.querySelectorAll("#shots button")];
+  let shot = buttons.find((b) => b.dataset.shot === q.get("shot")) ?? buttons[0];
 
-  const save = () => {
-    q.set("vp", vp); q.set("d", d);
-    history.replaceState(null, "", "?" + q);
-  };
-  const press = (group, attr, value) => {
-    for (const b of document.querySelectorAll("#" + group + " button")) b.setAttribute("aria-pressed", String(b.dataset[attr] === value));
-  };
   const win = () => frame.contentWindow;
   const ready = () => new Promise((resolve) => {
     const check = () => win()?.document?.body?.dataset.ready === "1" ? resolve() : requestAnimationFrame(check);
@@ -151,26 +146,24 @@ function viewer(names: string[], current: string | undefined): string {
     const max = Math.max(0, w.document.documentElement.scrollHeight - w.innerHeight);
     info.textContent = w.innerWidth + "×" + w.innerHeight + " · scrolled " + Math.round(w.scrollY) + " of " + max + "px";
   };
-  // As screenshots.ts does it: a fraction of how far the page can scroll.
-  const scroll = async () => {
+  const apply = async () => {
+    const fit = shot.dataset.shot === "fit";
+    document.body.classList.toggle("fit", fit);
+    frame.style.width = fit ? "" : shot.dataset.w + "px";
+    frame.style.height = fit ? "" : shot.dataset.h + "px";
+    for (const b of buttons) b.setAttribute("aria-pressed", String(b === shot));
+    q.set("shot", shot.dataset.shot);
+    history.replaceState(null, "", "?" + q);
+    await new Promise(requestAnimationFrame);
     await ready();
-    const w = win();
-    const at = Number(document.querySelector('#depths [data-d="' + d + '"]')?.dataset.at ?? 0);
-    w.scrollTo(0, Math.round(Math.max(0, w.document.documentElement.scrollHeight - w.innerHeight) * at));
+    if (!fit) win().scrollTo(0, Number(shot.dataset.y));
     showInfo();
   };
-  const size = () => {
-    document.body.classList.toggle("fit", vp === "fit");
-    if (vp === "fit") { frame.style.width = frame.style.height = ""; }
-    else { const [w, h] = vp.split("x"); frame.style.width = w + "px"; frame.style.height = h + "px"; }
-    press("vps", "vp", vp);
-  };
 
-  document.getElementById("snap").onchange = (e) => { q.set("s", e.target.value); location.search = q; };
-  document.getElementById("vps").onclick = (e) => { const v = e.target.dataset?.vp; if (v) { vp = v; save(); size(); requestAnimationFrame(scroll); } };
-  document.getElementById("depths").onclick = (e) => { const v = e.target.dataset?.d; if (v) { d = v; save(); press("depths", "d", d); scroll(); } };
-  frame.addEventListener("load", () => { win().addEventListener("scroll", showInfo); win().addEventListener("resize", showInfo); scroll(); });
-  size(); press("depths", "d", d); save();
+  document.getElementById("snap").onchange = (e) => { const p = new URLSearchParams({ s: e.target.value }); location.search = p; };
+  document.getElementById("shots").onclick = (e) => { const b = e.target.closest("button"); if (b) { shot = b; apply(); } };
+  frame.addEventListener("load", () => { win().addEventListener("scroll", showInfo); win().addEventListener("resize", showInfo); apply(); });
+  apply();
 </script>
 </body>
 </html>`;
@@ -186,7 +179,17 @@ export async function startViewer(opts: { dir: string; port?: number }): Promise
       "/": async (req) => {
         const names = await listSnapshots(dir);
         const asked = new URL(req.url).searchParams.get("s") ?? undefined;
-        return html(viewer(names, asked && names.includes(asked) ? asked : names.at(-1)));
+        const current = asked && names.includes(asked) ? asked : names.at(-1);
+        let shots: Shot[] = [];
+        let error: string | undefined;
+        if (current) {
+          try {
+            shots = await readShots(dir, current);
+          } catch (e) {
+            error = (e as Error).message;
+          }
+        }
+        return html(viewer(names, current, shots, error));
       },
       "/frame": async (req) => {
         const names = await listSnapshots(dir);

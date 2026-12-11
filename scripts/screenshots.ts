@@ -27,7 +27,7 @@ import { mkdir, readdir, rm } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { Command } from "commander";
 import { chromium } from "playwright";
-import { DEPTHS, VIEWPORTS } from "./snapshot-viewer/presets.ts";
+import { SHOTS_FILE, readShots, shotName } from "./snapshot-viewer/shots.ts";
 import { startViewer } from "./snapshot-viewer/server.ts";
 
 const ROOT = resolve(import.meta.dir, "..");
@@ -52,9 +52,11 @@ const written = new Set<string>();
 try {
   const names = (await (await fetch(new URL("/api/snapshots", viewer.url))).json()) as string[];
   for (const name of names) {
-    for (const vp of VIEWPORTS) {
+    const shots = await readShots(dir, name);
+    if (!shots.length) console.warn(`${name}: no ${SHOTS_FILE}, so no screenshots`);
+    for (const shot of shots) {
       const ctx = await browser.newContext({
-        viewport: vp,
+        viewport: { width: shot.width, height: shot.height },
         deviceScaleFactor: 1,
         reducedMotion: "reduce",
         colorScheme: "light",
@@ -67,18 +69,13 @@ try {
       await page.addStyleTag({ content: CALM });
       await page.evaluate("document.fonts.ready.then(() => undefined)");
       const max = (await page.evaluate("document.documentElement.scrollHeight - innerHeight")) as number;
-      const seen = new Set<number>();
-      for (const d of DEPTHS) {
-        const y = Math.max(0, Math.round(max * d.at));
-        if (seen.has(y)) continue;
-        seen.add(y);
-        await page.evaluate(`scrollTo(0, ${y})`);
-        await page.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
-        const file = join(out, name, `${vp.width}x${vp.height}-${d.name}.png`);
-        await mkdir(join(out, name), { recursive: true });
-        await page.screenshot({ path: file, animations: "disabled", caret: "hide" });
-        written.add(file);
-      }
+      if (shot.scroll > max) console.warn(`${name}: ${shotName(shot)} scrolls past the end (${max}px); the browser stops at the end`);
+      await page.evaluate(`scrollTo(0, ${shot.scroll})`);
+      await page.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+      const file = join(out, name, `${shotName(shot)}.png`);
+      await mkdir(join(out, name), { recursive: true });
+      await page.screenshot({ path: file, animations: "disabled", caret: "hide" });
+      written.add(file);
       await ctx.close();
     }
   }
@@ -87,7 +84,7 @@ try {
   await viewer.stop();
 }
 
-// Remove PNGs for snapshots, viewports or depths that are no longer taken.
+// Remove PNGs for snapshots or shots that are no longer listed.
 for (const f of await readdir(out, { recursive: true })) {
   const path = join(out, f);
   if (path.endsWith(".png") && !written.has(path)) await rm(path);
