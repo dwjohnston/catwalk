@@ -47,7 +47,6 @@ export default defineConfig({
     nav: [
       { text: "Guide", link: "/guide/motivation", activeMatch: "/guide/" },
       { text: "Reference", link: "/reference/catwalk-command", activeMatch: "/reference/" },
-      { text: "Design", link: "/design/theme", activeMatch: "/design/" },
     ],
     sidebar: [
       {
@@ -65,10 +64,6 @@ export default defineConfig({
           { text: "Graph commands", link: "/reference/graph-commands" },
           { text: "Files", link: "/reference/files" },
         ],
-      },
-      {
-        text: "Design",
-        items: [{ text: "The Night Strut theme", link: "/design/theme" }],
       },
     ],
     search: { provider: "local" },
