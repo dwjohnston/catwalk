@@ -1,6 +1,6 @@
 {
   "name": "catwalk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Conversation graphs and commit rules for coding agents: replies go into a branching graph you steer with prompt prefixes, and hooks enforce never or always committing.",
   "author": {
     "name": "David Johnston"
