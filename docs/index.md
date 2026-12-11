@@ -1,8 +1,8 @@
 ---
 layout: home
 nightStrut:
-  eyebrow: A conversation graph for Claude Code and Copilot CLI
-  tagline: Branch, revise and fold long design conversations without losing the thread. Every step lights the way.
+  eyebrow: conversation graph
+  tagline: A revise-in-place conversation editor for Claude Code and Copilot CLI
   actions:
     - text: Get started
       link: /guide/getting-started

@@ -44,6 +44,12 @@ Deleting deletes nodes completely. Splicing allows deleting in between nodes and
 
 `:stay` mode allows you to stay on a single node, with all prompts revising that node. Helpful for when that node represents a spec or a todo list that you're iterating on.
 
+### Stage
+
+Staging nodes moves them to a special section at the bottom of the document.
+
+This lets you put two distant nodes right next to each other, useful for refering to one while working on the other.
+
 ## Addresses: nodes and sections {#addresses}
 
 An address names a node or a section.

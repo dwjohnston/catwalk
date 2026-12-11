@@ -34,3 +34,9 @@ flowchart TD
   stop --> files["Write nodes/&lt;id&gt;.md"]
   files --> view2["Regenerate conversation.md"]
 ```
+
+## New sessions
+
+The state of the graph is persisted on file system.
+
+On new sessions the tool injects the content of all the nodes up to the focused node as additional context.
