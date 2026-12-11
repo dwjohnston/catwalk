@@ -35,6 +35,9 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --ipc=host
     steps:
+      # The image lacks unzip, which setup-bun needs, and git, which checkout and
+      # the check below need.
+      - run: apt-get update && apt-get install -y --no-install-recommends unzip git
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
