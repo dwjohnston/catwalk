@@ -10,7 +10,7 @@ Humans: add your notes here
 
 # Graph commands
 
-When catwalk mode is on, then chat submissions starting with catwalk specific phrasing will be intercepted by a UserPromptSubmit hook and given special functionality.
+When catwalk mode is on, chat submissions starting with catwalk-specific phrasing will be intercepted by a UserPromptSubmit hook and given special functionality.
 
 For example:
 
@@ -24,27 +24,27 @@ Anything else is an ordinary prompt, and the reply goes under the focus.
 
 This page covers [commands](#commands), the [addresses](#addresses) they take, and [prompt prefixes](#prefixes).
 
-## Commands {#commands}
+## Concepts
 
-A prompt that starts with `:` is a command. It runs in the hook, with no model turn, and you get a status line back.
+### Focus
 
-| Command           | Takes                                       | Does                                                                                                                             | Can be applied to sections?       |
-| ----------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| `:dead`           | a range or a set                            | Marks the node(s) dead. They shrink to a stub, with what's below them hidden.                                                    | No                                |
-| `:alive`          | a range or a set                            | Brings dead nodes back.                                                                                                          | No                                |
-| `:fold`           | a range or a set                            | Folds the nodes, but keeps them alive.                                                                                           | Yes                               |
-| `:unfold`         | a range or a set                            | Unfolds them.                                                                                                                    | Yes                               |
-| `:delete`         | a range or a set                            | Deletes the nodes. Refused for a node with replies below it that aren't being deleted too. A section goes with its sub-sections. | Yes                               |
-| `:delete --force` | a range or a set                            | Deletes the nodes and every node below them.                                                                                     | Yes, same as `:delete`            |
-| `:splice`         | a range or a set                            | Removes the nodes and joins their children to their parents.                                                                     | Yes, same as `:delete`            |
-| `:squash`         | a range                                     | Squashes the nodes into the top one.                                                                                             | Yes: merges them into one section |
-| `:extract`        | sections of one node, then `@<node>`        | Moves the sections into a new node under `<node>`.                                                                               | Sections only                     |
-| `:stage`          | a set of up to 3, or nothing                | Puts the nodes onto the stage. This is so                                                                                        | No                                |
-| `:stay`           | a node or section, or nothing for the focus | Every prompt revises it, until `:unstay`.                                                                                        | Yes                               |
-| `:unstay`         |                                             | Ends the stay.                                                                                                                   |                                   |
-| `:end`            |                                             | Moves the focus to the end of the active branch.                                                                                 |                                   |
-| `:active`         | a node                                      | Makes the branch through that node active.                                                                                       |                                   |
-| `:map`            |                                             | Prints the graph as an outline.                                                                                                  |                                   |
+At any given time a single node has _focus_. Commands are made with respect to this node.
+
+A bare prompt will create a node under it. In this way, a standard chat conversation with the AI, with no prefixing or commands, ends up resembling a regular conversation - a linear thread of nodes.
+
+A revise prefix (`=`) instructs the agent to revise the focused node.
+
+### Folding, `:dead`, deleting and splicing
+
+Conversation nodes can end up taking too much space, so they can be folded.
+
+`:dead` is a special kind of folding, intended to communicate that this node probably isn't relevant.
+
+Deleting deletes nodes completely. Splicing allows deleting in between nodes and having the children below join to the surviving parents.
+
+### `:stay` mode
+
+`:stay` mode allows you to stay on a single node, with all prompts revising that node. Helpful for when that node represents a spec or a todo list that you're iterating on.
 
 ## Addresses: nodes and sections {#addresses}
 
@@ -73,16 +73,36 @@ A range follows the graph, not the id order. n1 must be above n5 on one branch, 
 
 ## Prompt prefixes {#prefixes}
 
-By default no prefixing, and not being on `:stay` mode means that a prompt is interpretted as 'create a node under the current focused node'.
+With no prefix, and outside `:stay` mode, a prompt means 'create a node under the current focused node'.
 
-In `:stay` mode, a bare prompt means 'revise current focused mode'. In `:stay` mode prompt prefixes will be blocked and an error shown.
-
-Outside of stay mode, an addressed single node or section
+In `:stay` mode, a bare prompt means 'revise the focused node'. In `:stay` mode prompt prefixes will be blocked and an error shown.
 
 | Prefix | Example                      | Effect                                                                                      |
 | ------ | ---------------------------- | ------------------------------------------------------------------------------------------- |
 | none   | `add sugar, eggs, milk`      | Creates a new node, presumably containing a shopping list. The new node now receives focus. |
 | `=`    | `= add sugar, eggs, milk`    | The current focused node is revised with the instruction.                                   |
-| `@n4`  | `@n4 add sugar, eggs, milk`  | Creates a new node, with `n4` as its parent. The new node recieves focus.                   |
+| `@n4`  | `@n4 add sugar, eggs, milk`  | Creates a new node, with `n4` as its parent. The new node receives focus.                   |
 | `@n4=` | `@n4= add sugar, eggs, milk` | Switches focus to `n4` and revises it.                                                      |
 | `@n4`  | `@n4`                        | Alone: only moves the focus, with no model turn.                                            |
+
+## Commands {#commands}
+
+A prompt that starts with `:` is a command. It runs in the hook, with no model turn, and you get a status line back.
+
+| Command           | Takes                                       | Does                                                                                                                             | Can be applied to sections?       |
+| ----------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `:dead`           | a range or a set                            | Marks the node(s) dead. They shrink to a stub, with what's below them hidden.                                                    | No                                |
+| `:alive`          | a range or a set                            | Brings dead nodes back.                                                                                                          | No                                |
+| `:fold`           | a range or a set                            | Folds the nodes, but keeps them alive.                                                                                           | Yes                               |
+| `:unfold`         | a range or a set                            | Unfolds them.                                                                                                                    | Yes                               |
+| `:delete`         | a range or a set                            | Deletes the nodes. Refused for a node with replies below it that aren't being deleted too. A section goes with its sub-sections. | Yes                               |
+| `:delete --force` | a range or a set                            | Deletes the nodes and every node below them.                                                                                     | Yes, same as `:delete`            |
+| `:splice`         | a range or a set                            | Removes the nodes and joins their children to their parents.                                                                     | Yes, same as `:delete`            |
+| `:squash`         | a range                                     | Squashes the nodes into the top one.                                                                                             | Yes: merges them into one section |
+| `:extract`        | sections of one node, then `@<node>`        | Moves the sections into a new node under `<node>`.                                                                               | Sections only                     |
+| `:stage`          | a set of up to 3, or nothing                | Puts the nodes on stage, side by side at full size below the graph, or clears it.                                                                                        | No                                |
+| `:stay`           | a node or section, or nothing for the focus | Every prompt revises it, until `:unstay`.                                                                                        | Yes                               |
+| `:unstay`         |                                             | Ends the stay.                                                                                                                   |                                   |
+| `:end`            |                                             | Moves the focus to the end of the active branch.                                                                                 |                                   |
+| `:active`         | a node                                      | Makes the branch through that node active.                                                                                       |                                   |
+| `:map`            |                                             | Prints the graph as an outline.                                                                                                  |                                   |
