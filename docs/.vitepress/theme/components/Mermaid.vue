@@ -25,8 +25,12 @@ const source = decodeURIComponent(props.code);
 onMounted(async () => {
   try {
     const { default: mermaid } = await import("mermaid");
+    // Measure labels in the font they're drawn in, or the boxes come out too small.
+    await document.fonts.ready;
     mermaid.initialize({
       startOnLoad: false,
+      // SVG text, not HTML: the page's line-height can't grow a label past the box Mermaid measured.
+      htmlLabels: false,
       theme: "base",
       fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
       themeVariables: {

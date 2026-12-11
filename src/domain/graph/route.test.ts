@@ -34,12 +34,9 @@ test("the first prompt starts the conversation", () => {
   expect(route(newGraph("t"), P("hello"))).toEqual({ kind: "new", parent: null, text: "hello" });
 });
 
-test("no prefix replies under the focus; ^ under its parent; @n replies under n", () => {
+test("no prefix replies under the focus; @n replies under n", () => {
   const g = chain();
   expect(route(g, P("go on"))).toMatchObject({ kind: "new", parent: "n3" });
-  expect(route(g, P("^ back"))).toMatchObject({ kind: "new", parent: "n2" });
-  expect(route(g, P("^^ back"))).toMatchObject({ kind: "new", parent: "n1" });
-  expect(route(g, P("^^^ back"))).toMatchObject({ kind: "refused" });
   expect(route(g, P("@n1 more"))).toMatchObject({ kind: "new", parent: "n1" });
 });
 
@@ -50,12 +47,11 @@ test("revisions take the focus, a node or a section", () => {
   expect(route(g, P("@n2.2 more"))).toMatchObject({ kind: "refused" });
 });
 
-test("with a section in focus, replies and ^ count from its node", () => {
+test("with a section in focus, replies go under its node", () => {
   const g = chain();
   route(g, P("@n2.1"));
   expect(g.focus).toBe("n2.1");
   expect(route(g, P("more"))).toMatchObject({ kind: "new", parent: "n2" });
-  expect(route(g, P("^ back"))).toMatchObject({ kind: "new", parent: "n1" });
   expect(route(g, P("= fix"))).toMatchObject({ kind: "revise", target: "n2.1" });
 });
 

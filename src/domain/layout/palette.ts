@@ -69,7 +69,7 @@ export const electricBlueLight = {
   oc: "rgba(230,120,0,.45)",
 } as const satisfies Record<keyof typeof electricBlue, string>;
 
-const E = electricBlueLight;
+const E = electricBlue;
 
 /** Every colour in the graph view, by the role it plays. */
 export const graphColours = {

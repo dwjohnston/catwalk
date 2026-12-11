@@ -289,15 +289,29 @@ test(".catwalk/prompt.md: written with the built-in instructions, and the user's
   await run("on");
   const file = `${ROOT}/.catwalk/prompt.md`;
   expect(await t.fs.read(file)).toContain("catwalk mode is on");
-  expect((await run("prompt")).out).toContain(".catwalk/prompt.md");
+  expect((await run()).out).toContain(".catwalk/prompt.md");
   await t.fs.write(file, "## my catwalk\n\nWrite haiku into the draft.");
   const ctx = context(await t.prompt("q1"));
   expect(ctx).toContain("Write haiku into the draft.");
   expect(ctx).not.toContain("## catwalk mode is on");
-  expect((await run("prompt", "reset")).ok).toBe(true);
-  expect(await t.fs.read(file)).toContain("## catwalk mode is on");
   expect(JSON.parse((await t.fs.read(`${ROOT}/.catwalk/state.json`))!)).not.toHaveProperty("prompt");
-  expect(context(await t.prompt("q2"))).toContain("## catwalk mode is on");
+});
+
+test("a conversation's prompt.md adds to the root one, for that conversation only", async () => {
+  const t = setup();
+  const run = (...argv: string[]) => runCatwalk(t.d, argv, ROOT);
+  await run("on");
+  await t.prompt("q1");
+  const file = `${ROOT}/.catwalk/conversations/main/prompt.md`;
+  expect(await t.fs.read(file)).toBe("");
+  await t.fs.write(file, "Keep this node as a todo list.");
+  const ctx = context(await t.prompt("q2"));
+  expect(ctx).toContain("## catwalk mode is on");
+  expect(ctx).toContain('## This conversation: "main"');
+  expect(ctx).toContain("Keep this node as a todo list.");
+  await run("new", "other");
+  expect(context(await t.prompt("q3"))).not.toContain("Keep this node as a todo list.");
+  expect(JSON.parse((await t.fs.read(`${ROOT}/.catwalk/state.json`))!)).not.toHaveProperty("conversationPrompt");
 });
 
 test("SessionStart gives the agent the conversation from the first reply to the focus", async () => {
