@@ -22,7 +22,9 @@ For example:
 
 Anything else is an ordinary prompt, and the reply goes under the focus.
 
-## Commands
+This page covers [commands](#commands), the [addresses](#addresses) they take, and [prompt prefixes](#prefixes).
+
+## Commands {#commands}
 
 A prompt that starts with `:` is a command. It runs in the hook, with no model turn, and you get a status line back.
 
@@ -44,7 +46,7 @@ A prompt that starts with `:` is a command. It runs in the hook, with no model t
 | `:active`         | a node                                      | Makes the branch through that node active.                                                                                       |                                   |
 | `:map`            |                                             | Prints the graph as an outline.                                                                                                  |                                   |
 
-## Addresses - Nodes and Sections
+## Addresses: nodes and sections {#addresses}
 
 An address names a node or a section.
 
@@ -73,20 +75,14 @@ A range follows the graph, not the id order. n1 must be above n5 on one branch, 
 
 By default no prefixing, and not being on `:stay` mode means that a prompt is interpretted as 'create a node under the current focused node'.
 
-In `:stay` mode, a bare prompt means 'revise current focused mode'.
+In `:stay` mode, a bare prompt means 'revise current focused mode'. In `:stay` mode prompt prefixes will be blocked and an error shown.
 
 Outside of stay mode, an addressed single node or section
 
-| Prefix   | Example                          | The reply goes                                                                                   |
-| -------- | -------------------------------- | ------------------------------------------------------------------------------------------------ |
-| none     | `add sugar, eggs, milk`          | Under the focus, as a new node. If the focus is a section, under its node.                       |
-| `=`      | `= add sugar, eggs, milk`        | In place of the focus, as a revision. If the focus is a section, only that section is rewritten. |
-| `@n4`    | `@n4 add sugar, eggs, milk`      | Under `n4`, as a new node. If `n4` already has replies, this starts a new branch.                |
-| `@n4=`   | `@n4= add sugar, eggs, milk`     | In place of `n4`, as a revision. `@n4.2=` revises only section `n4.2`.                           |
-| `@n4`    | `@n4`                            | Alone: only moves the focus, with no model turn. `@n4.2` focuses a section.                      |
-
-```text
-@n4.2= Use the numbers from the load test
-```
-
-Rewrites section `n4.2` and leaves the rest of `n4` alone.
+| Prefix | Example                      | Effect                                                                                      |
+| ------ | ---------------------------- | ------------------------------------------------------------------------------------------- |
+| none   | `add sugar, eggs, milk`      | Creates a new node, presumably containing a shopping list. The new node now receives focus. |
+| `=`    | `= add sugar, eggs, milk`    | The current focused node is revised with the instruction.                                   |
+| `@n4`  | `@n4 add sugar, eggs, milk`  | Creates a new node, with `n4` as its parent. The new node recieves focus.                   |
+| `@n4=` | `@n4= add sugar, eggs, milk` | Switches focus to `n4` and revises it.                                                      |
+| `@n4`  | `@n4`                        | Alone: only moves the focus, with no model turn.                                            |

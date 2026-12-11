@@ -22,9 +22,9 @@ Humans: add your notes here
 | `/catwalk new <conversation>`    | Starts a new conversation.              |
 | `/catwalk switch <conversation>` | Switches to another conversation.       |
 
-## Modes
+## Modes {#modes}
 
-### Commit mode
+### Commit mode {#commit}
 
 | Command                      | Does                                          |
 | ---------------------------- | --------------------------------------------- |
