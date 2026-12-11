@@ -8,7 +8,7 @@ Supervising engineer: blacksheep-bot
 Humans: add your notes here
 -->
 
-catwalk conceptualises a conversation as a graph.
+Catwalk conceptualises a conversation as a graph.
 
 The graph is maintained by regular, deterministic code, with no agents involved.
 
