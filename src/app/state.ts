@@ -13,10 +13,11 @@
  */
 
 // catwalk's state: one directory per project, `.catwalk/`, committed like any other
-// except `sessions/`.
+// except `sessions/` and `conversations/`. A conversation worth keeping is
+// committed through `:preserve`, into `preserved/`.
 //
 //   .catwalk/
-//     .gitignore                 `sessions/`: written once, the user's to edit
+//     .gitignore                 `sessions/` and `conversations/`: written once, the user's to edit
 //     state.json                 { on, modes, conversation }
 //     prompt.md                  catwalk mode's instructions to the agent: written with the built-in ones, the user's to edit
 //     sessions/<id>.json         per session: what was injected, files edited this turn
@@ -26,6 +27,8 @@
 //       conversation.md          the view
 //       nodes/<id>.md            each reply, for the agent to re-read
 //       events.jsonl             every operation, appended
+//     snapshots/<name>/          `:snapshot` copies, for debugging the layout
+//     preserved/<name>/          `:preserve` copies, kept on purpose
 import { dirname, join, resolve } from "node:path";
 import type { Deps } from "./deps.ts";
 import { CATWALK_ON } from "./instructions.ts";
@@ -80,7 +83,13 @@ async function readJson<T>(d: Deps, path: string, fallback: T): Promise<T> {
 
 export const writeJson = (d: Deps, path: string, value: unknown) => d.fs.write(path, `${JSON.stringify(value, null, 2)}\n`);
 
-const GITIGNORE = "# Each agent session's own state, changed on every turn: not worth committing.\nsessions/\n";
+const GITIGNORE = [
+  "# Each agent session's own state, changed on every turn: not worth committing.",
+  "sessions/",
+  "# Working conversations. Keep one with :preserve, which copies it to preserved/.",
+  "conversations/",
+  "",
+].join("\n");
 const OLD_GITIGNORE = "# catwalk's state: per person, never committed.\n*\n";
 
 export async function ensureDir(d: Deps, root: string): Promise<void> {
