@@ -27,23 +27,10 @@ import { mkdir, readdir, rm } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { Command } from "commander";
 import { chromium } from "playwright";
+import { DEPTHS, VIEWPORTS } from "./snapshot-viewer/presets.ts";
 import { startViewer } from "./snapshot-viewer/server.ts";
 
 const ROOT = resolve(import.meta.dir, "..");
-
-/** One viewport per layout band: layout.ts switches at 900px and 1200px. */
-const VIEWPORTS = [
-  { width: 390, height: 844 },
-  { width: 1024, height: 768 },
-  { width: 1440, height: 900 },
-] as const;
-
-/** Where to scroll to, as a fraction of how far the page can scroll. */
-const DEPTHS = [
-  { name: "top", at: 0 },
-  { name: "mid", at: 0.5 },
-  { name: "end", at: 1 },
-] as const;
 
 const opts = new Command()
   .option("--dir <dir>", "snapshot folder", "scripts/snapshot-viewer/fixtures")
@@ -75,7 +62,7 @@ try {
         timezoneId: "UTC",
       });
       const page = await ctx.newPage();
-      await page.goto(new URL(`/?s=${encodeURIComponent(name)}`, viewer.url).href);
+      await page.goto(new URL(`/frame?s=${encodeURIComponent(name)}`, viewer.url).href);
       await page.waitForSelector('body[data-ready="1"]', { timeout: 60_000 });
       await page.addStyleTag({ content: CALM });
       await page.evaluate("document.fonts.ready.then(() => undefined)");
