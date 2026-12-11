@@ -23,7 +23,7 @@
     "docs:preview": "vitepress preview docs",
     "brand:images": "bun scripts/brand-images.ts",
     "screenshots": "bun scripts/screenshots.ts",
-    "screenshots:docker": "docker run --rm --ipc=host -v \"$PWD\":/work -v /work/node_modules -w /work mcr.microsoft.com/playwright:v1.65.2-noble bash -c 'npm i -g --silent bun@$(cat .bun-version) && bun install --frozen-lockfile && bun scripts/screenshots.ts'",
+    "screenshots:docker": "docker run --rm --platform linux/amd64 --ipc=host -v \"$PWD\":/work -v /work/node_modules -w /work mcr.microsoft.com/playwright:v1.65.2-noble bash -c 'npm i -g --silent bun@$(cat .bun-version) && bun install --frozen-lockfile && bun scripts/screenshots.ts'",
     "changeset": "changeset",
     "version": "changeset version && bun scripts/plugin-version.ts sync",
     "release": "bun scripts/release.ts",
