@@ -1,0 +1,2 @@
+# Each agent session's own state, changed on every turn: not worth committing.
+sessions/
