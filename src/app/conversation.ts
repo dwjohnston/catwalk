@@ -15,14 +15,15 @@
 // A turn in catwalk mode: a prompt prepares the draft, the agent writes it, and
 // the Stop hook takes it into the graph. Navigation commands run here too, with
 // no model turn.
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { writeDoc } from "../domain/document/document.ts";
 import * as G from "../domain/graph/graph.ts";
 import { route } from "../domain/graph/route.ts";
 import { parsePrompt } from "../domain/prompt/prompt.ts";
 import { document } from "../domain/view/view.ts";
 import { type Deps, hash } from "./deps.ts";
-import { catwalkDir, ensureDir, readState, writeJson } from "./state.ts";
+import { configPath, readConfig } from "./config.ts";
+import { DIR, catwalkDir, ensureDir, readState, writeJson } from "./state.ts";
 
 /** A long chat reply is kept on the node, so nothing said only in chat is lost. */
 const CHAT_KEEP_CHARS = 400;
@@ -158,7 +159,8 @@ export const HELP = `in catwalk mode, start a prompt with:
 commands (no model turn; addresses n4, n4.2, ranges n1..n5, sets n1 n3):
   :dead <set>  :alive <set>  :delete [--force] <range|set>  :splice <range|set>
   :squash <range>  :extract <sections> @<node>  :fold <range|set>  :unfold <range|set>
-  :stage [up to 3 nodes]  :stay [node|section]  :unstay  :end  :active <node>  :map`;
+  :stage [up to 3 nodes]  :stay [node|section]  :unstay  :end  :active <node>  :map
+  :snapshot [name] [location]   copy the whole conversation, as it is now`;
 
 function turnContext(root: string, c: Conv): string {
   const pend = c.g.pending!;
@@ -180,6 +182,12 @@ export async function onPrompt(d: Deps, root: string, prompt: string): Promise<P
   const parsed = parsePrompt(prompt);
   const at = d.clock.nowIso();
   const view = relative(root, c.p.view);
+
+  if (parsed.kind === "command" && parsed.name === "snapshot") {
+    done();
+    const r = await snapshot(d, root, c, parsed.args);
+    return { block: `catwalk: ${r.ok ? "" : REFUSED}${r.msg}\nView: ${view}` };
+  }
 
   if (parsed.kind === "command") {
     const r = runCommand(c, parsed.name, parsed.args, at);
@@ -269,4 +277,37 @@ export async function status(d: Deps, root: string): Promise<string[]> {
   if (g.staged.length) lines.push(`  on stage      ${g.staged.join(", ")}`);
   lines.push(`  view          ${relative(root, c.p.view)}`);
   return lines;
+}
+
+// ---------------------------------------------------------------------------
+// :snapshot
+// ---------------------------------------------------------------------------
+
+/** `2026-12-11T10:32:05.123Z` → `2026-12-11-1032`: sortable, and safe in a path. */
+export const stamp = (iso: string) => iso.slice(0, 16).replace("T", "-").replace(":", "");
+
+/**
+ * `:snapshot [name] [location]`: copy the conversation's files, as they are now,
+ * into `<location>/<name>/`. The name defaults to `<conversation>-<date>-<time>`;
+ * the location to the config's `snapshotDir`, then `.catwalk/snapshots`.
+ */
+export async function snapshot(d: Deps, root: string, c: Conv, args: string[]): Promise<G.Outcome> {
+  if (args.length > 2) return { ok: false, msg: "usage: :snapshot [name] [location]" };
+  const [given, where] = args;
+  const name = given ?? `${c.g.name}-${stamp(d.clock.nowIso())}`;
+  if (!/^[\w.-]+$/.test(name) || name.startsWith(".")) return { ok: false, msg: `"${name}" isn't a usable snapshot name: use letters, digits, "-", "_" and ".".` };
+  let base: string;
+  try {
+    base = where ?? (await readConfig(d, root)).snapshotDir ?? join(DIR, "snapshots");
+  } catch (e) {
+    return { ok: false, msg: `couldn't load ${relative(root, configPath(root))}: ${(e as Error).message}` };
+  }
+  const dest = resolve(root, base, name);
+  if (await d.fs.exists(dest)) return { ok: false, msg: `${relative(root, dest)} already exists. Give the snapshot another name.` };
+  const files = [c.p.graph, c.p.view, c.p.events, c.p.prompt, ...Object.keys(c.g.nodes).map((id) => join(c.p.nodes, `${id}.md`))];
+  for (const f of files) {
+    const text = await d.fs.read(f);
+    if (text !== undefined) await d.fs.write(join(dest, relative(c.p.dir, f)), text);
+  }
+  return { ok: true, msg: `snapshot of "${c.g.name}" saved to ${relative(root, dest)}` };
 }

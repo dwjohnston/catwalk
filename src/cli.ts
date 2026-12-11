@@ -27,6 +27,7 @@ import { type Host, type Input, handle } from "./app/hooks.ts";
 import type { Clock } from "./services/Clock/Clock.ts";
 import type { FileSystem } from "./services/FileSystem/FileSystem.ts";
 import type { Git } from "./services/Git/Git.ts";
+import type { Modules } from "./services/Modules/Modules.ts";
 
 let tmpSeq = 0;
 
@@ -75,6 +76,13 @@ export const realGit: Git = {
   },
 };
 
+export const realModules: Modules = {
+  async load(path) {
+    if (!(await realFs.exists(path))) return undefined;
+    return (await import(path)) as Record<string, unknown>;
+  },
+};
+
 function envConfig(): Config {
   return {
     projectDir: process.env.CATWALK_ROOT || process.env.CLAUDE_PROJECT_DIR || undefined,
@@ -83,7 +91,7 @@ function envConfig(): Config {
   };
 }
 
-export const realDeps = (): Deps => ({ fs: realFs, clock: realClock, git: realGit, config: envConfig() });
+export const realDeps = (): Deps => ({ fs: realFs, clock: realClock, git: realGit, modules: realModules, config: envConfig() });
 
 /** Run a hook. Never fails: a catwalk bug must not break the user's session. */
 export async function runHook(d: Deps, event: string, host: Host, stdin: string): Promise<string> {

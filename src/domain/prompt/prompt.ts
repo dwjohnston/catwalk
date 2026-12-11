@@ -25,7 +25,7 @@ export type Parsed =
 
 export const COMMANDS = [
   "dead", "alive", "delete", "splice", "squash", "extract", "fold", "unfold",
-  "stage", "stay", "unstay", "end", "active", "map", "help",
+  "stage", "stay", "unstay", "end", "active", "map", "snapshot", "help",
 ] as const;
 
 export function parsePrompt(prompt: string): Parsed {

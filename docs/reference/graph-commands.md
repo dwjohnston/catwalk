@@ -110,3 +110,17 @@ A prompt that starts with `:` is a command. It runs in the hook, with no model t
 | `:end`            |                                             | Moves the focus to the end of the active branch.                                                                                 |                                   |
 | `:active`         | a node                                      | Makes the branch through that node active.                                                                                       |                                   |
 | `:map`            |                                             | Prints the graph as an outline.                                                                                                  |                                   |
+| `:snapshot`       | an optional name, then an optional location | Copies the whole conversation, as it is now, into `<location>/<name>/`. See [Snapshots](#snapshots).                             | No                                |
+
+## Snapshots
+
+`:snapshot [name] [location]` copies the conversation's files as they are now: the graph, the view, each reply, the events log and the conversation's `prompt.md`. The conversation carries on as before.
+
+- The name defaults to the conversation's name and the time, like `main-2026-12-11-1032`.
+- The location defaults to `snapshotDir` in `.catwalk/catwalk.config.ts`, then to `.catwalk/snapshots`. It's relative to the project root.
+- A snapshot never overwrites: if `<location>/<name>/` exists, catwalk refuses.
+
+```ts
+// .catwalk/catwalk.config.ts
+export default { snapshotDir: "docs/conversations" };
+```

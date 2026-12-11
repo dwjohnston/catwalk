@@ -16,6 +16,7 @@
 import type { Clock } from "../services/Clock/Clock.ts";
 import type { FileSystem } from "../services/FileSystem/FileSystem.ts";
 import type { Git } from "../services/Git/Git.ts";
+import type { Modules } from "../services/Modules/Modules.ts";
 
 export type Config = {
   /** The project to act on, when the host or the user names one (CATWALK_ROOT, CLAUDE_PROJECT_DIR). */
@@ -26,7 +27,7 @@ export type Config = {
   cliCommand: string;
 };
 
-export type Deps = { fs: FileSystem; clock: Clock; git: Git; config: Config };
+export type Deps = { fs: FileSystem; clock: Clock; git: Git; modules: Modules; config: Config };
 
 /** A short, stable hash of a JSON value. Deterministic, so not banned. */
 export function hash(value: unknown): string {

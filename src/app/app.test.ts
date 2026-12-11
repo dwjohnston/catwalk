@@ -17,6 +17,7 @@ import { expect, test } from "bun:test";
 import { FakeClock } from "../services/Clock/FakeClock.ts";
 import { FakeFileSystem } from "../services/FileSystem/FakeFileSystem.ts";
 import { FakeGit } from "../services/Git/FakeGit.ts";
+import { FakeModules } from "../services/Modules/FakeModules.ts";
 import { runCatwalk } from "./commands.ts";
 import type { Deps } from "./deps.ts";
 import { type Host, type Input, type Output, handle } from "./hooks.ts";
@@ -28,7 +29,8 @@ const DRAFT = `${CONV}/draft.md`;
 function setup() {
   const fs = new FakeFileSystem();
   const git = new FakeGit(ROOT);
-  const d: Deps = { fs, clock: new FakeClock(), git, config: { cwd: ROOT, cliCommand: "catwalk" } };
+  const modules = new FakeModules();
+  const d: Deps = { fs, clock: new FakeClock(), git, modules, config: { cwd: ROOT, cliCommand: "catwalk" } };
   const hook = (event: string, input: Input = {}, host: Host = "claude"): Promise<Output> =>
     handle(d, event, { session_id: "s1", cwd: ROOT, ...input }, host);
   const prompt = (text: string, host: Host = "claude") => hook("UserPromptSubmit", { prompt: text }, host);
@@ -37,7 +39,7 @@ function setup() {
   const stop = (input: Input = {}) => hook("Stop", input);
   const graph = async () => JSON.parse((await fs.read(`${CONV}/graph.json`))!) as { focus: string | null; nodes: Record<string, { parent: string | null; rev: number; chat?: string }> };
   const view = async () => (await fs.read(`${CONV}/conversation.md`))!;
-  return { d, fs, git, hook, prompt, writeDraft, reviseDraft, stop, graph, view };
+  return { d, fs, git, modules, hook, prompt, writeDraft, reviseDraft, stop, graph, view };
 }
 
 // Claude Code reasons are coloured; compare the plain text.
@@ -253,7 +255,7 @@ test("the view: commands folded away at the top, each reply in full in its card"
   await t.stop();
   const v = await t.view();
   expect(v.indexOf("<details><summary>Prompt prefixes and commands")).toBeLessThan(v.indexOf("<style>"));
-  for (const cmd of [":dead", ":alive", ":delete", ":splice", ":squash", ":extract", ":fold", ":unfold", ":stage", ":stay", ":unstay", ":end", ":active", ":map"]) expect(v).toContain(`\`${cmd}`);
+  for (const cmd of [":dead", ":alive", ":delete", ":splice", ":squash", ":extract", ":fold", ":unfold", ":stage", ":stay", ":unstay", ":end", ":active", ":map", ":snapshot"]) expect(v).toContain(`\`${cmd}`);
   // every section's whole text is in the card, and nothing is repeated below the graph:
   expect(v).toContain("<p>A second paragraph.</p>");
   expect(v.split("Second answer.").length).toBe(3);
@@ -328,4 +330,34 @@ test("SessionStart gives the agent the conversation from the first reply to the 
   expect(out).toContain("Use Redis.");
   expect(out).toContain("And for queues?");
   expect(out).toContain("Use SQS.");
+});
+
+test(":snapshot copies the conversation as it is now, named by the time, into .catwalk/snapshots", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("first");
+  await t.writeDraft("# One\n\nhello");
+  await t.stop();
+  const out = await t.prompt(":snapshot");
+  const at = `${ROOT}/.catwalk/snapshots/main-2026-12-08-0000`;
+  expect(reason(out)).toContain("saved to .catwalk/snapshots/main-2026-12-08-0000");
+  expect(await t.fs.read(`${at}/graph.json`)).toBe((await t.fs.read(`${CONV}/graph.json`))!);
+  expect(await t.fs.read(`${at}/conversation.md`)).toBe(await t.view());
+  expect(await t.fs.read(`${at}/nodes/n1.md`)).toContain("hello");
+  expect(await t.fs.read(`${at}/draft.md`)).toBeUndefined();
+  expect(reason(await t.prompt(":snapshot"))).toContain("already exists");
+});
+
+test(":snapshot takes a name and a location, and the location defaults to catwalk.config.ts", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("first");
+  await t.writeDraft("hello");
+  await t.stop();
+  expect(reason(await t.prompt(":snapshot caching docs/talks"))).toContain("saved to docs/talks/caching");
+  expect(await t.fs.read(`${ROOT}/docs/talks/caching/nodes/n1.md`)).toContain("hello");
+  t.modules.modules.set(`${ROOT}/.catwalk/catwalk.config.ts`, { default: { snapshotDir: "decisions" } });
+  expect(reason(await t.prompt(":snapshot caching"))).toContain("saved to decisions/caching");
+  expect(reason(await t.prompt(":snapshot ../escape"))).toContain("refused");
+  expect(reason(await t.prompt(":snapshot a b c"))).toContain("usage");
 });
