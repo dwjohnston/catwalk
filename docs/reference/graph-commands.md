@@ -22,7 +22,7 @@ For example:
 
 Anything else is an ordinary prompt, and the reply goes under the focus.
 
-## Colon commands
+## Commands
 
 A prompt that starts with `:` is a command. It runs in the hook, with no model turn, and you get a status line back.
 
@@ -44,7 +44,7 @@ A prompt that starts with `:` is a command. It runs in the hook, with no model t
 | `:active`         | a node                                      | Makes the branch through that node active.                                                                                       |                                   |
 | `:map`            |                                             | Prints the graph as an outline.                                                                                                  |                                   |
 
-## Nodes and Sections
+## Addresses - Nodes and Sections
 
 An address names a node or a section.
 
@@ -79,8 +79,6 @@ The start of a prompt says where the reply goes. A reply always hangs from a nod
 | `= …`    | In place of the focus, as a revision. If the focus is a section, only that section is rewritten. |
 | `@n4 …`  | Under `n4`, as a new node. If `n4` already has replies, this starts a new branch.                |
 | `@n4= …` | In place of `n4`, as a revision. `@n4.2= …` revises only section `n4.2`.                         |
-| `^ …`    | Under the focus's parent. If the focus is a section, it counts from its node.                    |
-| `^^ …`   | Under the focus's grandparent.                                                                   |
 | `@n4`    | Alone: only moves the focus, with no model turn. `@n4.2` focuses a section.                      |
 
 ```text
@@ -88,11 +86,3 @@ The start of a prompt says where the reply goes. A reply always hangs from a nod
 ```
 
 Rewrites section `n4.2` and leaves the rest of `n4` alone.
-
-### While a stay is on
-
-After [`:stay`](#stay), every prompt revises the stayed node or section. A prompt with a prefix is refused, and `@n4` alone moves the focus and ends the stay.
-
-### When the focus is lost
-
-The focus is lost when its node is deleted, or when it, or a node above it, is marked dead or folded. The view says where it was. Until you move it with `@n4`, a prompt without an address is refused.

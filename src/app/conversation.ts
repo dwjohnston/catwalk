@@ -152,7 +152,6 @@ function runCommand(c: Conv, name: string, args: string[], at: string): G.Outcom
 export const HELP = `in catwalk mode, start a prompt with:
   (nothing) reply under the focus     = …      revise the focus
   @n4 …     reply under n4            @n4= …   revise n4 (@n4.2= … one section)
-  ^ …, ^^ … reply under the focus's parent, grandparent
   @n4       alone: move the focus
 commands (no model turn; addresses n4, n4.2, ranges n1..n5, sets n1 n3):
   :dead <set>  :alive <set>  :delete [--force] <range|set>  :splice <range|set>

@@ -47,7 +47,7 @@ export async function runCatwalk(d: Deps, argv: string[], start: string): Promis
   if (!cmd || cmd === "help" || cmd === "-h" || cmd === "--help") return done(await info(d, root));
 
   // Navigation commands also work from a terminal, e.g. `catwalk :dead n4`.
-  if (cmd.startsWith(":") || cmd.startsWith("@") || cmd.startsWith("^")) {
+  if (cmd.startsWith(":") || cmd.startsWith("@")) {
     if (!(await readState(d, root)).on) return fail("catwalk mode is off. Turn it on with /catwalk on.");
     return done(await conv.runNavigation(d, root, argv.join(" ")));
   }
