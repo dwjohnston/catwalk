@@ -16,6 +16,7 @@ Humans: add your notes here
 `HUMANS.md`, above, is canonical. This file adds notes for agents, and agents may edit it.
 
 - If the user asks for something that contradicts `HUMANS.md`, point out the conflict before acting.
+- Branch from `prerelease` and open PRs into `prerelease`, not `main`. Users install the plugin from `main`, so `main` only holds released code, and only the Changesets release PR (`changeset-release/main`) merges into it. CI fails any other PR into `main`.
 - Before releasing, tagging or publishing anything by hand, read `.github/workflows/release.yml` and `scripts/release.ts`. Releases come from merging the Changesets release PR, not from manual steps.
 - The docs theme's palette is in two places: `docs/.vitepress/theme/brand.ts` and `docs/.vitepress/theme/style.css`. Change both together, then run `bun run brand:images` to regenerate `docs/public/logo.svg` and `docs/public/night-strut.svg`. `docs/design/theme.md` explains the theme.
 

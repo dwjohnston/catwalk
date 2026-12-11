@@ -4,7 +4,7 @@
   "commit": false,
   "fixed": [],
   "linked": [],
-  "baseBranch": "main",
+  "baseBranch": "prerelease",
   "updateInternalDependencies": "patch",
   "ignore": [],
   "privatePackages": {

@@ -13,14 +13,36 @@ name: CI
 on:
   # Every pull request, whatever its base, so stacked PRs are checked too.
   pull_request:
-  # Merging to main releases nothing. This re-runs the checks on the merged result.
+  # Re-runs the checks on the merged result.
   push:
-    branches: [main]
+    branches: [main, prerelease]
 
 permissions:
   contents: read
 
 jobs:
+  # A required check on main. Only the Changesets release PR may merge into main: every
+  # other PR goes into prerelease. On PRs into any other branch this passes.
+  release-pr-only:
+    name: Only the release PR merges into main
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the PR's branches
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$BASE" != "main" ]; then
+            echo "Into $BASE, not main: nothing to check."
+          elif [ "$HEAD" = "changeset-release/main" ] && [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ]; then
+            echo "The release PR may merge into main."
+          else
+            echo "::error::Only the release PR merges into main. Point this PR at prerelease instead."
+            exit 1
+          fi
+
   check:
     runs-on: ubuntu-latest
     steps:
