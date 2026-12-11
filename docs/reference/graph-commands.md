@@ -20,15 +20,13 @@ For example:
 @n4.2= Use the load test numbers     rewrites section n4.2 in place
 ```
 
-Anything else is an ordinary prompt, and the reply goes under the focus.
-
-This page covers [commands](#commands), the [addresses](#addresses) they take, and [prompt prefixes](#prefixes).
+Anything else is an ordinary prompt, and the reply goes under the focused node.
 
 ## Concepts
 
 ### Focus
 
-At any given time a single node has _focus_. Commands are made with respect to this node.
+At any given time a single node has _focus_.
 
 A bare prompt will create a node under it. In this way, a standard chat conversation with the AI, with no prefixing or commands, ends up resembling a regular conversation - a linear thread of nodes.
 
@@ -100,7 +98,7 @@ A prompt that starts with `:` is a command. It runs in the hook, with no model t
 | `:splice`         | a range or a set                            | Removes the nodes and joins their children to their parents.                                                                     | Yes, same as `:delete`            |
 | `:squash`         | a range                                     | Squashes the nodes into the top one.                                                                                             | Yes: merges them into one section |
 | `:extract`        | sections of one node, then `@<node>`        | Moves the sections into a new node under `<node>`.                                                                               | Sections only                     |
-| `:stage`          | a set of up to 3, or nothing                | Puts the nodes on stage, side by side at full size below the graph, or clears it.                                                                                        | No                                |
+| `:stage`          | a set of up to 3, or nothing                | Puts the nodes on stage, side by side at full size below the graph, or clears it.                                                | No                                |
 | `:stay`           | a node or section, or nothing for the focus | Every prompt revises it, until `:unstay`.                                                                                        | Yes                               |
 | `:unstay`         |                                             | Ends the stay.                                                                                                                   |                                   |
 | `:end`            |                                             | Moves the focus to the end of the active branch.                                                                                 |                                   |
