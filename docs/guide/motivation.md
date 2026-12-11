@@ -10,7 +10,7 @@ Humans: add your notes here
 
 # Motivation
 
-1. The CLI (as opposed to VSCode plugin) versions of the harnesses give you more control, but the screens of monospaced text is not pleasant to read.
+1. The CLI (as opposed to VS Code plugin) versions of the harnesses give you more control, but the screens of monospaced text are not pleasant to read.
 
 2. In a regular AI conversation, things at the top of the conversation get lost.
 

@@ -11,7 +11,7 @@ Humans: add your notes here
 
 # Files on disk
 
-Cctwalk keeps its internal state and conversations in a `.catwalk/` folder at the root of your project. The folder has its own `.gitignore`, so none of it is committed. Remember to copy your final artifact out when done.
+Catwalk keeps its internal state and conversations in a `.catwalk/` folder at the root of your project. The folder has its own `.gitignore`, so none of it is committed. Remember to copy your final artifact out when done.
 
 🙋‍♂️ I don't know if we _want_ to git ignore things.
 
@@ -45,7 +45,7 @@ The intended user experience is that you view the conversation.md in a preview e
 
 ### `.catwalk/prompt.md`
 
-Yours to edit. When catwalk on is the agent recieves these instructions.
+Yours to edit. When catwalk is on the agent receives these instructions.
 
 ### `.catwalk/conversations/<name>/prompt.md`
 

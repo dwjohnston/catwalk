@@ -14,12 +14,12 @@ Humans: add your notes here
 ## What you need
 
 - Claude Code, or GitHub Copilot CLI.
-- [Bun](https://bun.sh). The hooks run on Bun. Without it they do nothing, and your agent works as if catwalk weren't installed.
+- [Bun](https://bun.sh). The hooks run on Bun. Without it they do nothing, and your agent works as if Catwalk weren't installed.
 - An editor with a markdown preview that renders HTML, such as VS Code, to read the graph.
 
 ## Install the plugin
 
-This repository is its own plugin marketplace, so you install catwalk straight from git. You get the latest release.
+This repository is its own plugin marketplace, so you install Catwalk straight from git. You get the latest release.
 
 ### Claude Code
 
@@ -59,7 +59,7 @@ In your project, start a session and type:
 /catwalk on
 ```
 
-catwalk creates a `.catwalk/` folder in the project, with its own `.gitignore`, so nothing it writes is committed. Your first conversation is called `main`.
+Catwalk creates a `.catwalk/` folder in the project, with its own `.gitignore`, so nothing it writes is committed. Your first conversation is called `main`.
 
 ## Open the view
 

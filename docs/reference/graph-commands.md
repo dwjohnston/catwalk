@@ -10,7 +10,7 @@ Humans: add your notes here
 
 # Graph commands
 
-When catwalk mode is on, chat submissions starting with catwalk-specific phrasing will be intercepted by a UserPromptSubmit hook and given special functionality.
+When Catwalk mode is on, chat submissions starting with Catwalk-specific phrasing will be intercepted by a UserPromptSubmit hook and given special functionality.
 
 For example:
 

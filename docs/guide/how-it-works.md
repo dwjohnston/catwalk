@@ -8,6 +8,8 @@ Supervising engineer: blacksheep-bot
 Humans: add your notes here
 -->
 
+# How it works
+
 Catwalk conceptualises a conversation as a graph.
 
 The graph is maintained by regular, deterministic code, with no agents involved.

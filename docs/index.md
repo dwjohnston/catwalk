@@ -22,13 +22,7 @@ Supervising engineer: blacksheep-bot
 Humans: add your notes here
 -->
 
-::: info Sample documentation
-These docs were written from the spec in [issue #5](https://github.com/dwjohnston/catwalk/issues/5), ahead of the implementation. Commands and file names may change before the first release.
-:::
-
 ## Ask, revise, branch
-
-Your prompt and Claude's reply become a node in a graph, drawn in your editor's markdown preview. Start a prompt with `=` to rewrite that reply in place: it stays the same node, now at rev 2. Start with `@n1` to branch from an earlier reply, and the old branch stays where it was.
 
 <div class="cw-demo" role="img" aria-label="The first reply, n1, drawn as a card in the conversation graph; then rewritten in place as rev 2; then two branches, n2 and n3, under it">
   <img src="/screenshots/first-reply.png" alt="" />
