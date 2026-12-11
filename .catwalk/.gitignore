@@ -1,2 +1,4 @@
 # Each agent session's own state, changed on every turn: not worth committing.
 sessions/
+# Working conversations. Keep one with :preserve, which copies it to preserved/.
+conversations/

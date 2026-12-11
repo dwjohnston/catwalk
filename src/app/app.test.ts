@@ -56,7 +56,8 @@ test("/catwalk typed in Claude Code runs in the hook, with no model turn", async
   const out = await t.prompt("/catwalk on");
   expect(out).toMatchObject({ decision: "block", suppressOriginalPrompt: true });
   expect(reason(out)).toContain("catwalk mode on");
-  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toEndWith("\nsessions/\n");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toContain("\nsessions/\n");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toEndWith("\nconversations/\n");
   expect(reason(await t.prompt("/catwalk"))).toContain("catwalk mode  on");
   expect(reason(await t.prompt("/catwalk set commit sometimes"))).toContain('no mode "commit"');
   expect(reason(await t.prompt("/catwalk frobnicate"))).toContain("unknown command");
@@ -134,7 +135,7 @@ test("a .gitignore left by an earlier version is replaced, one the user wrote is
   const t = setup();
   await t.fs.write(`${ROOT}/.catwalk/.gitignore`, "# catwalk's state: per person, never committed.\n*\n");
   await t.prompt("/catwalk on");
-  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toEndWith("\nsessions/\n");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toEndWith("\nconversations/\n");
   await t.fs.write(`${ROOT}/.catwalk/.gitignore`, "mine\n");
   await t.prompt("/catwalk off");
   expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toBe("mine\n");
