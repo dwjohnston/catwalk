@@ -10,13 +10,22 @@
 
 name: Release
 
-# catwalk is not published to npm. Users install the plugin from git, so a release is:
-# - Changesets keeps a "🚀 Release Version x.y.z" PR open. Its `version` script bumps
-#   package.json, writes CHANGELOG.md, and copies the version into .claude-plugin/plugin.json.
-# - Merging that PR tags vx.y.z, creates a GitHub Release from the changelog, and deploys the docs.
+# catwalk is not published to npm. Users install the plugin from main, so main only
+# ever holds released code. Work lands on prerelease, and a release is:
+# - On each push to prerelease, Changesets keeps a "🚀 Release Version x.y.z" PR open from
+#   changeset-release/main into main. Its `version` script bumps package.json, writes
+#   CHANGELOG.md, and copies the version into .claude-plugin/plugin.json.
+# - Merging that PR (with a merge commit, not a squash) tags vx.y.z, creates a GitHub Release
+#   from the changelog, deploys the docs, and merges main back into prerelease.
+#
+# RELEASE_TOKEN is a GitHub App or fine-grained token with contents and pull-requests write.
+# Pushes and PRs made with GITHUB_TOKEN don't trigger other workflows, so CI would never run
+# on the release PR. The back-merge pushes straight to prerelease, so the token must be allowed
+# to bypass prerelease's rules.
 on:
   push:
     branches:
+      - prerelease
       - main
 
 concurrency:
@@ -26,11 +35,10 @@ concurrency:
 permissions: {}
 
 jobs:
-  release:
-    name: Release
+  release-pr:
+    name: Create or update the release PR
+    if: github.ref == 'refs/heads/prerelease'
     runs-on: ubuntu-latest
-    outputs:
-      published: ${{ steps.release.outputs.published }}
     permissions:
       contents: write
       pull-requests: write
@@ -39,7 +47,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          fetch-tags: true
+          token: ${{ secrets.RELEASE_TOKEN }}
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -49,32 +57,70 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      # Only used when changesets are pending, which is when the release PR is opened or updated.
       - name: Work out the next version
         id: next
         run: echo "version=$(bun scripts/next-version.ts)" >> "$GITHUB_OUTPUT"
 
+      # Branches changeset-release/main off this prerelease commit and opens the PR into main.
       # With no `publish` input, this only opens or updates the release PR.
+      # v1's `branch` input is renamed `pr-base-branch` in later majors.
       - name: Create or update the release PR
-        id: changesets
         uses: changesets/action@v1
         with:
+          branch: main
           version: bun run version
           title: "🚀 Release Version ${{ steps.next.outputs.version }}"
           commit: Release Version ${{ steps.next.outputs.version }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+
+  release:
+    name: Release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.release.outputs.published }}
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
       # Does nothing unless this push merged the release PR: see scripts/release.ts.
       - name: Tag and create the GitHub Release
         id: release
-        if: steps.changesets.outputs.hasChangesets == 'false'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bun run release --github-output "$GITHUB_OUTPUT"
 
-  # Tags pushed with GITHUB_TOKEN don't trigger other workflows, so the docs
-  # deploy is called directly once a release is published.
+      # The release commit deleted the changesets it released. Without this, prerelease
+      # still has them, and the next release PR would release them again.
+      - name: Merge main back into prerelease
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin prerelease
+          git checkout -B prerelease origin/prerelease
+          if ! git merge --no-edit origin/main; then
+            echo "::error::main doesn't merge cleanly into prerelease. Merge it by hand."
+            exit 1
+          fi
+          git push origin prerelease
+
+  # Deploys only once a release is published, from the release job, so no workflow
+  # needs to listen for tags.
   docs:
     needs: release
     if: needs.release.outputs.published == 'true'
