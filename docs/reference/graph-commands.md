@@ -37,100 +37,35 @@ A prompt that starts with `:` is a command. It runs in the hook, with no model t
 | `:splice`         | a range or a set                            | Removes the nodes and joins their children to their parents.                                                                     | Yes, same as `:delete`            |
 | `:squash`         | a range                                     | Squashes the nodes into the top one.                                                                                             | Yes: merges them into one section |
 | `:extract`        | sections of one node, then `@<node>`        | Moves the sections into a new node under `<node>`.                                                                               | Sections only                     |
-| `:stage`          | a set of up to 3, or nothing                | Puts the nodes on stage, or clears it.                                                                                           | No                                |
+| `:stage`          | a set of up to 3, or nothing                | Puts the nodes onto the stage. This is so                                                                                        | No                                |
 | `:stay`           | a node or section, or nothing for the focus | Every prompt revises it, until `:unstay`.                                                                                        | Yes                               |
 | `:unstay`         |                                             | Ends the stay.                                                                                                                   |                                   |
 | `:end`            |                                             | Moves the focus to the end of the active branch.                                                                                 |                                   |
 | `:active`         | a node                                      | Makes the branch through that node active.                                                                                       |                                   |
 | `:map`            |                                             | Prints the graph as an outline.                                                                                                  |                                   |
 
-### `:dead` and `:alive` {#dead}
-
-```text
-:dead n3 n5
-```
-
-Marks `n3` and `n5` as dead ends: ideas you've ruled out. Each is drawn as a stub, and whatever is below it is hidden. `:alive n3` brings `n3` back. You can't reply under a dead node until it's alive again.
-
-### `:fold` and `:unfold` {#fold}
-
-```text
-:fold n2..n4
-```
-
-Folds `n2` to `n4` out of the way. A folded node is still alive: it shows as a small tab with a count of what's hidden. Folding a section collapses it inside its reply. `:unfold` opens them again, and so does replying to or revising a folded node.
-
-### `:delete` and `:splice` {#delete}
-
-```text
-:delete n6
-```
-
-Deletes `n6`. A section, such as `:delete n4.2`, goes with its sub-sections. The root can't be deleted. What a delete removes is drawn as a red ghost until your next prompt or command, and section numbers close up after that.
-
-If `n6` has replies below it, `:delete` is refused. Use one of these instead:
-
-- `:delete --force n6` deletes `n6` and everything below it.
-- `:splice n6` removes only `n6`. Its replies move up to hang from `n6`'s parent.
-
-### `:squash` {#squash}
-
-```text
-:squash n4..n6
-```
-
-Squashes `n4`, `n5` and `n6` into `n4`. Branches off any node in the range become children of `n4`. For sections, `:squash n4.1..n4.3` merges them into the first: their text is kept, their headings aren't.
-
-### `:extract` {#extract}
-
-```text
-:extract n4.2 n4.3 @n2
-```
-
-Moves sections `n4.2` and `n4.3` out of `n4` into a new node under `n2`. The sections must all be in one node.
-
-### `:stage` {#stage}
-
-```text
-:stage n3 n7
-```
-
-Puts `n3` and `n7` side by side at full size under **On stage**, below the graph. Up to three fit. A new `:stage` replaces what was there, and `:stage` on its own clears it.
-
-### `:stay` and `:unstay` {#stay}
-
-```text
-:stay n4.2
-```
-
-Every prompt now revises section `n4.2`, as if you'd typed `@n4.2= …`. A bare `:stay` stays on the focus. `:unstay` ends it.
-
-### `:end`, `:active` and `:map` {#active}
-
-- `:end` moves the focus down from where it is, through the newest living reply each time, to the end of the branch.
-- `:active n4` makes the branch through `n4` active, and moves the focus to its end.
-- `:map` prints the graph in the chat as an outline. It marks the focus `*`, a stay `=`, dead nodes `✕`, folded nodes `▸` and staged nodes `◆`.
-
-## From a terminal
-
-Commands work from a terminal in the project too, through the [`/catwalk` command's CLI](/reference/catwalk-command#from-a-terminal):
-
-```bash
-bun <plugin folder>/src/cli.ts :dead n4
-```
-
 ## Nodes and Sections
 
 An address names a node or a section.
+
+Addresses are either a single node or section, a _range_ or a _set_.
+
+| Kind   | Example            | Deletes                                                       |
+| ------ | ------------------ | ------------------------------------------------------------- |
+| Single | `:delete n1`       | n1.                                                           |
+| Range  | `:delete n1..n5`   | n1, n5, and every node on the path between them in the graph. |
+| Set    | `:delete n1 n3 n5` | n1, n3 and n5.                                                |
+
+A range follows the graph, not the id order. n1 must be above n5 on one branch, and nodes on other branches are left alone, even if their ids fall in between.
 
 | Address      | Names                                                              |
 | ------------ | ------------------------------------------------------------------ |
 | `n4`         | Node 4: one prompt and its reply.                                  |
 | `n4.2`       | The second `##` section of `n4`.                                   |
 | `n4.2.1`     | The first `###` sub-section of `n4.2`. Sections nest to any depth. |
-| `n1..n5`     | A _range_ down one branch, with `n1` above `n5`.                   |
+| `n1..n5`     | A range down one branch, with `n1` above `n5`.                     |
 | `n4.1..n4.3` | A range of sections in one node, at one level.                     |
-| `n1 n3 n5`   | A _set_. A set can mix nodes and sections, e.g. `n1 n4.2`.         |
+| `n1 n3 n5`   | A set. A set can mix nodes and sections, e.g. `n1 n4.2`.           |
 
 `n1.2..n4` and `n1.1.1..n1.2` aren't allowed: a range of sections stays inside one node, at one level.
 
