@@ -14,9 +14,10 @@
 
 import { graphColours } from "./palette.ts";
 
-// The conversation graph as static HTML with inline styles, ported from the
-// approved layout prototype ("Conversation graph layout, iteration 4", kept
-// whole in project-md/canonical/layout/index.html). The
+// The conversation graph as static HTML with inline styles. It started as a port
+// of the layout prototype ("Conversation graph layout, iteration 4", kept whole
+// in project-md/canonical/layout/index.html), and has moved on from it as new
+// edge cases turned up. The
 // cards inside it follow the approved node mockup ("Node from markdown":
 // Electric Blue, capsule shape) in place of the prototype's, in palette.ts's
 // colours.
@@ -28,14 +29,18 @@ import { graphColours } from "./palette.ts";
 //   runs down the same columns at every depth, at least the active width for the
 //   band. Each node on it takes the full width of its block (the spine plus every
 //   lane below it), so it's only as narrow as the branches under it force.
-// - Each level's living siblings get a lane of whole columns to the spine's
-//   right, in order; dead siblings get a one-column lane at the far right.
+// - Each level's siblings get a lane of whole columns to the spine's right, in
+//   order. Folded, dead and deleted leaves are one-line tabs: they stack in rows
+//   at the top of their lane or block instead of taking a column, so no column is
+//   left empty under them, and a lane of tabs alone is only CFG.tab wide.
+// - No full card is narrower than CFG.sib columns: siblings that can't each have
+//   that sit down a rail instead, or the level gives up its lane.
 // - If the lanes don't all fit, the shallowest levels give theirs up first and
 //   list their siblings in an "Also here" strip.
-// - Spare columns widen the most crowded lane, up to one spine width per
-//   sibling. Anything left over widens the spine.
+// - Spare columns widen the most crowded lane, up to one spine width per living
+//   leaf under it. Tabs never widen a lane. Anything left over widens the spine.
 // - Off the active branch, children sit side by side when each can have a
-//   column, and otherwise stack down a rail. A node in a block under two
+//   full card's minimum, and otherwise stack down a rail. A node in a block under two
 //   columns wide folds its children into a "· N below" note.
 // - Every value that changes between the three bands (below 900px, 900–1199,
 //   1200 and up) is an inline custom property switched by two media queries.
@@ -69,8 +74,15 @@ export type LayoutState = {
 };
 export type SecSpec = { id: string; s?: SecSpec[] };
 
-/** Columns of 12 the active branch takes, and the sibling lane minimum, per band. */
-export const CFG = { act: [8, 6, 5], sib: [1, 1, 1] };
+/**
+ * Columns of 12 per band (below 900px, 900–1199, 1200 and up):
+ * - act: the active branch.
+ * - sib: the narrowest a full card may be. Below it, text breaks a few letters per line,
+ *   so siblings that can't each have this many stack down a rail instead.
+ * - tab: the narrowest a lane holding only folded, dead or deleted nodes may be. Those
+ *   draw as one-line tabs, so they need less.
+ */
+export const CFG = { act: [8, 6, 5], sib: [5, 4, 3], tab: [4, 3, 2] };
 const BPS = [900, 1200];
 
 // ---------------- helpers ----------------
@@ -184,9 +196,15 @@ function sec(s: LayoutState, full: string, o: SecSpec, P: Set<string>, top: bool
 const capsule = `box-sizing:border-box;width:100%;margin:0 auto;color:${C.ink};${FONT}font-size:13px;line-height:1.4;`;
 const ttl = (s: LayoutState, id: string) => `<div style="${DISPLAY}font-size:15px;line-height:1.2;overflow-wrap:anywhere">${s.title[id] ?? ""}</div>`;
 
+/**
+ * Escaped HTML as a plain-text attribute value: tags dropped, quotes escaped. A title can carry
+ * markup (the `· rev 5` span), whose quotes would otherwise end the attribute and leak into the page.
+ */
+export const attrText = (html: string) => html.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().replace(/"/g, "&quot;");
+
 /** A node drawn small: dead, folded, staged below, or deleted. */
 function compact(id: string, style: string, l: Look, inner: string, title = ""): string {
-  return `<div style="${capsule}display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-radius:16px;padding:4px 12px 4px 4px;${style}"${title ? ` title="${title}"` : ""}>${tile(id, l)}${inner}</div>`;
+  return `<div style="${capsule}display:flex;gap:6px;align-items:center;flex-wrap:wrap;border-radius:16px;padding:4px 12px 4px 4px;${style}"${title ? ` title="${attrText(title)}"` : ""}>${tile(id, l)}${inner}</div>`;
 }
 
 function card(s: LayoutState, id: string, P: Set<string>): string {
@@ -272,15 +290,23 @@ const CSS = ["", `@media (min-width:${BPS[0]}px){`, `@media (min-width:${BPS[1]}
 
 // ---------------- layout ----------------
 const vkids = (s: LayoutState, id: string) => (folded(s, id) || s.ghost.has(id) ? [] : kids(s, id));
+/**
+ * A node drawn as a one-line tab with nothing under it: folded, dead, deleted, or staged below.
+ * A tab never gets a column of its own: tabs stack in rows above their living siblings, so
+ * no column is left empty under them.
+ */
+export const isTab = (s: LayoutState, id: string) => (folded(s, id) || s.ghost.has(id) || s.stg.includes(id)) && !vkids(s, id).length;
+const living = (s: LayoutState, list: string[]) => list.filter((k) => !isTab(s, k));
+/** How much width a node's subtree wants, in leaves: tabs stack, so they count only when there is nothing else. */
 function weight(s: LayoutState, id: string): number {
-  if (s.ghost.has(id) || s.st[id] === "d") return 0.6;
-  const k = vkids(s, id);
+  const k = living(s, vkids(s, id));
   return k.length ? k.reduce((a, c) => a + weight(s, c), 0) : 1;
 }
-/** Split n columns among weights, at least 1 each (callers guarantee ws.length <= n). */
-function spansN(ws: number[], n: number): number[] {
-  const W = ws.reduce((a, b) => a + b, 0), raw = ws.map((w) => (n * w) / W);
-  const sp = raw.map((r) => Math.max(1, Math.floor(r)));
+/** Split n columns among weights, at least m each (callers guarantee ws.length * m <= n). */
+export function spansN(ws: number[], n: number, m = 1): number[] {
+  const free = n - m * ws.length;
+  const W = ws.reduce((a, b) => a + b, 0), raw = ws.map((w) => m + (free * w) / W);
+  const sp = raw.map((r) => Math.max(m, Math.floor(r)));
   let left = n - sp.reduce((a, b) => a + b, 0);
   const ord = raw.map((r, i) => [r - Math.floor(r), i] as const).sort((a, b) => b[0] - a[0]);
   for (let j = 0; left > 0; j++, left--) sp[ord[j % ord.length]![1]]!++;
@@ -318,54 +344,73 @@ function offBlock(s: LayoutState, id: string, P: Set<string>, W: Tri<number>): s
   const tight = W.map((w) => w < 2), nd = desc(s, id).length;
   const [nc, ns] = R({ dp: P3((b) => (tight[b] ? "block" : "none")) });
   const note = `<div${nc} style="${ns}grid-column:1/-1;grid-row:2;padding:2px 6px 0;font-size:11px;line-height:1.25;color:${K.mut};${FONT}">· ${nd} below</div>`;
-  const side = W.map((w) => ks.length <= w);
-  const sp = W.map((w, b) => (side[b] ? spansN(ks.map((k) => weight(s, k)), w) : null));
+  // tabs first, stacked down the rail at the block's whole width; then the living children,
+  // side by side when each can have a full card's minimum, otherwise further down the rail
+  const tabs = ks.filter((k) => isTab(s, k)), live = living(s, ks), m = tabs.length;
+  const side = W.map((w, b) => !m && live.length * CFG.sib[b]! <= w);
+  const liveSide = W.map((w, b) => live.length > 0 && live.length * CFG.sib[b]! <= w);
+  const sp = W.map((w, b) => (liveSide[b] ? spansN(live.map((k) => weight(s, k)), w, CFG.sib[b]!) : null));
   const st = sp.map((a) => a && starts(a));
   const [sc, ss] = R({ gt: P3((b) => (side[b] ? "1fr 1fr" : "10px 1fr")), dp: P3((b) => (tight[b] ? "none" : "grid")) });
   const stub = `<div${sc} style="${ss}grid-column:1/-1;grid-row:2;height:10px"><div style="border-right:${LINE}"></div><div></div></div>`;
-  const cells = ks.map((k, i) => {
-    const cw = P3((b) => (side[b] ? sp[b]![i]! : W[b]));
+  const railCell = (k: string, row: number, i: number, cw: Tri<number>) => {
+    const [gc, gs] = R({ dp: P3((b) => (tight[b] ? "none" : "grid")) });
+    return `<div${gc} style="${gs}grid-column:1/-1;grid-row:${row};grid-template-columns:subgrid;align-self:start;align-content:start;margin-left:10px;border-left:${LINE};padding-left:8px;padding-top:${i ? 8 : 0}px;background:${tick("l", i)}"><div style="grid-column:1/-1;${SUB}">${offBlock(s, k, P, cw)}</div></div>`;
+  };
+  const tabCells = tabs.map((k, i) => railCell(k, 3 + i, i, W)).join("");
+  const cells = live.map((k, i) => {
+    const cw = P3((b) => (liveSide[b] ? sp[b]![i]! : W[b]));
     const [gc, gs] = R({
-      gc: P3((b) => (side[b] ? `${st[b]![i]}/${st[b]![i]! + sp[b]![i]!}` : "1/-1")),
-      gr: P3((b) => String(side[b] ? 3 : 3 + i)),
+      gc: P3((b) => (liveSide[b] ? `${st[b]![i]}/${st[b]![i]! + sp[b]![i]!}` : "1/-1")),
+      gr: P3((b) => String(liveSide[b] ? 3 + m : 3 + m + i)),
       dp: P3((b) => (tight[b] ? "none" : "grid")),
-      ml: P3((b) => (side[b] ? "0" : "10px")),
-      bl: P3((b) => (side[b] ? "0" : LINE)),
-      pl: P3((b) => (side[b] ? "0" : "8px")),
-      pt: P3((b) => (side[b] || !i ? "0" : "8px")),
-      bg: P3((b) => (side[b] ? "none" : tick("l", i))),
+      ml: P3((b) => (liveSide[b] ? "0" : "10px")),
+      bl: P3((b) => (liveSide[b] ? "0" : LINE)),
+      pl: P3((b) => (liveSide[b] ? "0" : "8px")),
+      pt: P3((b) => (liveSide[b] || !(i + m) ? "0" : "8px")),
+      bg: P3((b) => (liveSide[b] ? "none" : tick("l", i + m))),
     });
-    const [dc, ds] = R({ dp: P3((b) => (side[b] ? "grid" : "none")) });
+    const [dc, ds] = R({ dp: P3((b) => (liveSide[b] ? "grid" : "none")) });
     const drop = s.ghost.has(k) ? `1.5px dashed ${K.red}` : LINE;
-    const conn = `<div${dc} style="${ds}grid-column:1/-1;grid-template-columns:1fr 1fr;height:12px"><div style="border-top:${i > 0 ? LINE : "0"};border-right:${drop}"></div><div style="border-top:${i < ks.length - 1 ? LINE : "0"}"></div></div>`;
+    // after tabs, the rail turns along the top of the first child to its drop
+    const lt = i > 0 || m > 0 ? LINE : "0";
+    const conn = `<div${dc} style="${ds}grid-column:1/-1;grid-template-columns:1fr 1fr;height:12px"><div style="border-top:${lt};border-right:${drop};${!i && m ? "margin-left:10px" : ""}"></div><div style="border-top:${i < live.length - 1 ? LINE : "0"}"></div></div>`;
     return `<div${gc} style="${gs}grid-template-columns:subgrid;align-self:start;align-content:start">${conn}<div style="grid-column:1/-1;${SUB}">${offBlock(s, k, P, cw)}</div></div>`;
   }).join("");
-  return top + note + stub + cells;
+  return top + note + stub + tabCells + cells;
 }
 
-const laneSide = (list: string[], W: Tri<number>) => W.map((w, b) => list.length * CFG.sib[b]! <= w);
+/** Whether a lane's siblings sit side by side (each with a full card's minimum, and no tabs above them) rather than hang off a rail. */
+const laneSide = (s: LayoutState, list: string[], W: Tri<number>) => W.map((w, b) => !list.some((k) => isTab(s, k)) && list.length * CFG.sib[b]! <= w);
 
-/** Siblings in a lane W[b] columns wide: side by side when each gets the minimum, otherwise stacked down a rail. */
+/** Siblings in a lane W[b] columns wide: tabs stacked down a rail first, then the living ones side by side when each gets the minimum, otherwise further down the rail. */
 function laneBlock(s: LayoutState, list: string[], P: Set<string>, W: Tri<number>, edge: "l" | "r", before: Tri<boolean>, after: Tri<boolean>): string {
-  const side = laneSide(list, W);
-  const sp = W.map((w, b) => (side[b] ? spansN(list.map((k) => weight(s, k)), w) : null));
+  const tabs = list.filter((k) => isTab(s, k)), live = living(s, list), m = tabs.length;
+  const side = W.map((w, b) => live.length > 0 && live.length * CFG.sib[b]! <= w);
+  const sp = W.map((w, b) => (side[b] ? spansN(live.map((k) => weight(s, k)), w, CFG.sib[b]!) : null));
   const st = sp.map((a) => a && starts(a));
-  const bd = edge === "l" ? "bl" : "br", pd = edge === "l" ? "pl" : "pr";
-  return list.map((k, i) => {
+  const bd = edge === "l" ? "border-left" : "border-right", pd = edge === "l" ? "padding-left" : "padding-right";
+  const tabCells = tabs.map((k, i) =>
+    `<div style="grid-column:1/-1;grid-row:${1 + i};${SUB}align-self:start;align-content:start;${bd}:${LINE};${pd}:8px;padding-top:${i ? 8 : 0}px;background:${tick(edge, i)}"><div style="grid-column:1/-1;${SUB}">${offBlock(s, k, P, W)}</div></div>`).join("");
+  // with tabs above, the lane's line comes down the rail, so the living row joins the rail, not the lanes beside it
+  const bef = P3((b) => (m ? edge === "l" : before[b])), aft = P3((b) => (m ? edge === "r" : after[b]));
+  const bdk = edge === "l" ? "bl" : "br", pdk = edge === "l" ? "pl" : "pr";
+  const cells = live.map((k, i) => {
     const cw = P3((b) => (side[b] ? sp[b]![i]! : W[b]));
     const [gc, gs] = R({
       gc: P3((b) => (side[b] ? `${st[b]![i]}/${st[b]![i]! + sp[b]![i]!}` : "1/-1")),
-      gr: P3((b) => String(side[b] ? 1 : 1 + i)),
-      pt: P3((b) => (side[b] || !i ? "0" : "8px")),
-      [bd]: P3((b) => (side[b] ? "0" : LINE)),
-      [pd]: P3((b) => (side[b] ? "0" : "8px")),
-      bg: P3((b) => (side[b] ? "none" : tick(edge, i))),
+      gr: P3((b) => String(side[b] ? 1 + m : 1 + m + i)),
+      pt: P3((b) => (side[b] || !(i + m) ? "0" : "8px")),
+      [bdk]: P3((b) => (side[b] ? "0" : LINE)),
+      [pdk]: P3((b) => (side[b] ? "0" : "8px")),
+      bg: P3((b) => (side[b] ? "none" : tick(edge, i + m))),
     });
     const [dc, ds] = R({ dp: P3((b) => (side[b] ? "grid" : "none")) });
-    const [lc, ls] = R({ bt: P3((b) => (i > 0 || before[b] ? LINE : "0")) }), [rc, rs] = R({ bt: P3((b) => (i < list.length - 1 || after[b] ? LINE : "0")) });
+    const [lc, ls] = R({ bt: P3((b) => (i > 0 || bef[b] ? LINE : "0")) }), [rc, rs] = R({ bt: P3((b) => (i < live.length - 1 || aft[b] ? LINE : "0")) });
     const conn = `<div${dc} style="${ds}grid-column:1/-1;grid-template-columns:1fr 1fr;height:12px"><div${lc} style="${ls}border-right:${s.ghost.has(k) ? `1.5px dashed ${K.red}` : LINE}"></div><div${rc} style="${rs}"></div></div>`;
     return `<div${gc} style="${gs}${SUB}align-self:start;align-content:start">${conn}<div style="grid-column:1/-1;${SUB}">${offBlock(s, k, P, cw)}</div></div>`;
   }).join("");
+  return tabCells + cells;
 }
 
 function chip(s: LayoutState, k: string) {
@@ -386,8 +431,9 @@ function tree(s: LayoutState, P: Set<string>): string {
   const k = chain.length - 1;
   const lv: Lv[] = chain.slice(0, k).map((n, i) => {
     const ks = vkids(s, n), ai = ks.indexOf(chain[i + 1]!);
-    // the spine always sits at the left: every living sibling goes in the right lane, in order
-    return { lk: [], rk: ks.filter((x, j) => j !== ai && !isDead(s, x)), dk: ks.filter((x, j) => j !== ai && isDead(s, x)) };
+    // the spine always sits at the left: every sibling goes in the right lane, in order. Dead
+    // ones draw as tabs, so they stack at the top of that lane instead of taking a lane of their own.
+    return { lk: [], rk: ks.filter((_, j) => j !== ai), dk: [] };
   });
   // how far down the chain a level's lanes reach: a lane's siblings stack, each as deep as its visible subtree
   const deep = (id: string): number => 1 + Math.max(0, ...vkids(s, id).map(deep));
@@ -428,9 +474,11 @@ function tree(s: LayoutState, P: Set<string>): string {
     // cut: the chain goes on below this segment, so its spine cells stretch to carry the line down past the lanes
     const cut = e < k;
     const G = P3((b): Geo => {
-      const act = Math.min(12, CFG.act[b]!), mn = CFG.sib[b]!;
+      const act = Math.min(12, CFG.act[b]!);
+      // a lane of tabs alone needs only a tab's width; one with a living sibling needs a full card's
+      const need = (list: string[]) => (!list.length ? 0 : living(s, list).length ? CFG.sib[b]! : CFG.tab[b]!);
       const g: Gap[] = lv.map((l, i) =>
-        i < a || i >= e ? { L: 0, R: 0, D: 0, lane: false } : { L: l.lk.length ? mn : 0, R: l.rk.length ? mn : 0, D: l.dk.length ? 1 : 0, lane: true });
+        i < a || i >= e ? { L: 0, R: 0, D: 0, lane: false } : { L: need(l.lk), R: need(l.rk), D: l.dk.length ? 1 : 0, lane: true });
       let used = act + g.reduce((a, x) => a + x.L + x.R + x.D, 0);
       // not enough columns: the shallowest levels give up their lanes first
       for (let i = 0; i < g.length && used > 12; i++) {
@@ -441,13 +489,15 @@ function tree(s: LayoutState, P: Set<string>): string {
           used -= n;
         }
       }
-      // spare columns widen the most crowded lane, up to one spine width per sibling; the rest go to the spine
+      // spare columns widen the most crowded lane, up to one spine width per living leaf under it; the rest go
+      // to the spine. Tabs never widen a lane: they need only the one line they have.
       let slack = 12 - used;
       while (slack > 0) {
         let best: [Gap, "L" | "R"] | null = null, bv = -1;
         g.forEach((x, i) => {
           if (!x.lane) return;
-          ([["L", lv[i]!.lk.length], ["R", lv[i]!.rk.length]] as const).forEach(([sd, c]) => {
+          const crowd = (list: string[]) => living(s, list).reduce((a, k) => a + weight(s, k), 0);
+          ([["L", crowd(lv[i]!.lk)], ["R", crowd(lv[i]!.rk)]] as const).forEach(([sd, c]) => {
             if (!c || x[sd] >= c * act) return;
             const v = c / x[sd];
             if (v > bv) {
@@ -508,10 +558,10 @@ function tree(s: LayoutState, P: Set<string>): string {
       // in a cut segment the active child's block fills its cell, and its last row takes the spare height
       const fillWrap = (h: string) => `<div style="grid-column:1/-1;grid-row:3;${SUB}grid-template-rows:${nb === e ? "auto 1fr" : "auto auto 1fr"}">${h}</div>`;
       // a lane's drop lands on its rail when its siblings are stacked, otherwise on its centre
-      const laneF = (list: string[], W: Tri<number>, edge: "l" | "r") => P3((b) => (laneSide(list, W)[b] ? 0.5 : edge === "l" ? 0.001 : 0.999));
+      const laneF = (list: string[], W: Tri<number>, edge: "l" | "r") => P3((b) => (laneSide(s, list, W)[b] ? 0.5 : edge === "l" ? 0.001 : 0.999));
       const LW = (j: "L" | "R") => P3((b) => Math.max(1, j === "L" ? G[b]!.g[i]!.L : G[b]!.g[i]!.R));
       let out = head + stub;
-      if (l.lk.length) out += cell(0, wrap(laneBlock(s, l.lk, P, LW("L"), "r", P3((b) => 0 > first[b]), P3((b) => 0 < last[b]))), laneF(l.lk, LW("L"), "r"), LINE, laneSide(l.lk, LW("L")));
+      if (l.lk.length) out += cell(0, wrap(laneBlock(s, l.lk, P, LW("L"), "r", P3((b) => 0 > first[b]), P3((b) => 0 < last[b]))), laneF(l.lk, LW("L"), "r"), LINE, laneSide(s, l.lk, LW("L")));
       // the strip: shown only in bands where this level gave up its lanes
       const sib = [...l.lk, ...l.rk, ...l.dk];
       let strip = "";
@@ -525,8 +575,8 @@ function tree(s: LayoutState, P: Set<string>): string {
       }
       const f = P3((b) => (G[b]!.x + G[b]!.S / 2 - G[b]!.blk[nb]!.st) / G[b]!.blk[nb]!.w);
       out += cell(1, strip + (cut ? fillWrap : wrap)(level(nb)), f, TEAL, undefined, cut);
-      if (l.rk.length) out += cell(2, wrap(laneBlock(s, l.rk, P, LW("R"), "l", P3((b) => 2 > first[b]), P3((b) => 2 < last[b]))), laneF(l.rk, LW("R"), "l"), LINE, laneSide(l.rk, LW("R")));
-      if (l.dk.length) out += cell(3, wrap(laneBlock(s, l.dk, P, [1, 1, 1], "l", P3((b) => 3 > first[b]), P3((b) => 3 < last[b]))), laneF(l.dk, [1, 1, 1], "l"), LINE, laneSide(l.dk, [1, 1, 1]));
+      if (l.rk.length) out += cell(2, wrap(laneBlock(s, l.rk, P, LW("R"), "l", P3((b) => 2 > first[b]), P3((b) => 2 < last[b]))), laneF(l.rk, LW("R"), "l"), LINE, laneSide(s, l.rk, LW("R")));
+      if (l.dk.length) out += cell(3, wrap(laneBlock(s, l.dk, P, [1, 1, 1], "l", P3((b) => 3 > first[b]), P3((b) => 3 < last[b]))), laneF(l.dk, [1, 1, 1], "l"), LINE, laneSide(s, l.dk, [1, 1, 1]));
       return out;
     };
     const html = level(a);
@@ -537,7 +587,7 @@ function tree(s: LayoutState, P: Set<string>): string {
   return `<div class="cg-g12" style="${G12}">${segs.map(([a, e]) => `<div style="grid-column:1/-1;${SUB}">${seg(a, e)}</div>`).join("")}</div>`;
 }
 
-/** The tree alone, for comparing with the prototype in tests. */
+/** The tree alone, for tests. */
 export const renderTree = (s: LayoutState) => tree(s, pathSet(s));
 
 function stageCard(s: LayoutState, id: string, P: Set<string>): string {
