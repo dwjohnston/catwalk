@@ -1,5 +1,16 @@
 # catwalk
 
+## 0.2.0
+
+### Minor Changes
+
+- eae5e8a: Remove the `^ …` and `^^ …` prompt prefixes. To reply under an earlier node, use `@n4 …`. A prompt starting with `^` is now an ordinary prompt.
+- eae5e8a: Remove `/catwalk prompt` and `/catwalk prompt reset`. `.catwalk/prompt.md` is unchanged: edit it to change catwalk mode's instructions, and delete it to get the built-in ones back.
+
+### Patch Changes
+
+- eae5e8a: Each conversation has its own `prompt.md`, beside its `conversation.md`. What you write there is added to the root `prompt.md` for that conversation only.
+
 ## 0.1.0
 
 ### Minor Changes
