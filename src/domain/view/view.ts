@@ -136,7 +136,8 @@ export const HELP = [
   "| `:end` | End the active branch. |",
   "| `:active <node>` | Make the branch through `<node>` the active one. |",
   "| `:map` | Print the graph as text. |",
-  "| `:snapshot [name] [location]` | Copy the whole conversation, as it is now, into `<location>/<name>/`. |",
+  "| `:snapshot [name] [location]` | Copy the whole conversation, as it is now, into `<location>/<name>/`, for debugging. Never overwrites. |",
+  "| `:preserve [name] [location]` | Keep the conversation in `<location>/<name>/`. Saving again updates the same copy. |",
   "",
   "Addresses: a node `n4`, a section `n4.2`, a range `n1..n5`, a set `n1 n3`. Commands run with no model turn.",
 ].join("\n");

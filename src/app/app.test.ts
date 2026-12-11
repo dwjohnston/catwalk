@@ -56,7 +56,8 @@ test("/catwalk typed in Claude Code runs in the hook, with no model turn", async
   const out = await t.prompt("/catwalk on");
   expect(out).toMatchObject({ decision: "block", suppressOriginalPrompt: true });
   expect(reason(out)).toContain("catwalk mode on");
-  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toEndWith("\nsessions/\n");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toContain("\nsessions/\n");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toEndWith("\nconversations/\n");
   expect(reason(await t.prompt("/catwalk"))).toContain("catwalk mode  on");
   expect(reason(await t.prompt("/catwalk set commit sometimes"))).toContain('no mode "commit"');
   expect(reason(await t.prompt("/catwalk frobnicate"))).toContain("unknown command");
@@ -134,7 +135,7 @@ test("a .gitignore left by an earlier version is replaced, one the user wrote is
   const t = setup();
   await t.fs.write(`${ROOT}/.catwalk/.gitignore`, "# catwalk's state: per person, never committed.\n*\n");
   await t.prompt("/catwalk on");
-  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toEndWith("\nsessions/\n");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toEndWith("\nconversations/\n");
   await t.fs.write(`${ROOT}/.catwalk/.gitignore`, "mine\n");
   await t.prompt("/catwalk off");
   expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toBe("mine\n");
@@ -237,7 +238,7 @@ test("the view: commands folded away at the top, each reply in full in its card"
   await t.stop();
   const v = await t.view();
   expect(v.indexOf("<details><summary>Prompt prefixes and commands")).toBeLessThan(v.indexOf("<style>"));
-  for (const cmd of [":dead", ":alive", ":delete", ":splice", ":squash", ":extract", ":fold", ":unfold", ":stage", ":stay", ":unstay", ":end", ":active", ":map", ":snapshot"]) expect(v).toContain(`\`${cmd}`);
+  for (const cmd of [":dead", ":alive", ":delete", ":splice", ":squash", ":extract", ":fold", ":unfold", ":stage", ":stay", ":unstay", ":end", ":active", ":map", ":snapshot", ":preserve"]) expect(v).toContain(`\`${cmd}`);
   // every section's whole text is in the card, and nothing is repeated below the graph:
   expect(v).toContain("<p>A second paragraph.</p>");
   expect(v.split("Second answer.").length).toBe(3);
@@ -342,4 +343,42 @@ test(":snapshot takes a name and a location, and the location defaults to catwal
   expect(reason(await t.prompt(":snapshot caching"))).toContain("saved to decisions/caching");
   expect(reason(await t.prompt(":snapshot ../escape"))).toContain("refused");
   expect(reason(await t.prompt(":snapshot a b c"))).toContain("usage");
+});
+
+test(":preserve keeps the conversation under its own name, and saving again updates the same copy", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("first");
+  await t.writeDraft("# One\n\nhello");
+  await t.stop();
+  await t.prompt("second");
+  await t.writeDraft("# Two\n\nthere");
+  await t.stop();
+  const at = `${ROOT}/.catwalk/preserved/main`;
+  expect(reason(await t.prompt(":preserve"))).toContain("preserved in .catwalk/preserved/main");
+  expect(await t.fs.read(`${at}/graph.json`)).toBe((await t.fs.read(`${CONV}/graph.json`))!);
+  expect(await t.fs.read(`${at}/nodes/n2.md`)).toContain("there");
+  expect(await t.fs.read(`${at}/draft.md`)).toBeUndefined();
+
+  await t.prompt(":delete n2");
+  const out = reason(await t.prompt(":preserve"));
+  expect(out).toContain("(updated)");
+  expect(out).not.toContain("refused");
+  expect(await t.fs.read(`${at}/graph.json`)).toBe((await t.fs.read(`${CONV}/graph.json`))!);
+  expect(await t.fs.read(`${at}/nodes/n1.md`)).toContain("hello");
+  expect(await t.fs.read(`${at}/nodes/n2.md`)).toBeUndefined();
+});
+
+test(":preserve takes a name and a location, and the location defaults to preserveDir", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("first");
+  await t.writeDraft("hello");
+  await t.stop();
+  expect(reason(await t.prompt(":preserve caching docs/talks"))).toContain("preserved in docs/talks/caching");
+  t.modules.modules.set(`${ROOT}/.catwalk/catwalk.config.ts`, { default: { snapshotDir: "debug", preserveDir: "kept" } });
+  expect(reason(await t.prompt(":preserve"))).toContain("preserved in kept/main");
+  expect(reason(await t.prompt(":snapshot x"))).toContain("saved to debug/x");
+  expect(reason(await t.prompt(":preserve ../escape"))).toContain("refused");
+  expect(reason(await t.prompt(":preserve a b c"))).toContain("usage");
 });

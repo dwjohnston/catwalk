@@ -13,7 +13,7 @@
 
 // The user's catwalk settings in code: `.catwalk/catwalk.config.ts`.
 //
-//   export default { snapshotDir: "docs/conversations" };
+//   export default { snapshotDir: "debug/snapshots", preserveDir: "docs/conversations" };
 //
 // Paths are relative to the project root. A missing file means the defaults.
 import { join } from "node:path";
@@ -23,6 +23,8 @@ import { catwalkDir } from "./state.ts";
 export type CatwalkConfig = {
   /** Where `:snapshot` writes, relative to the project root. Default `.catwalk/snapshots`. */
   snapshotDir?: string;
+  /** Where `:preserve` writes, relative to the project root. Default `.catwalk/preserved`. */
+  preserveDir?: string;
 };
 
 export const configPath = (root: string) => join(catwalkDir(root), "catwalk.config.ts");
