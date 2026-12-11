@@ -1,0 +1,34 @@
+/**
+ * 🤖
+ * This file was created with AI
+ *
+ * Harness: Claude Code
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Supervising engineer: blacksheep-bot
+ *
+ *
+ * Humans: add your notes here
+ *
+ *
+ */
+
+// What the app depends on. Only src/cli.ts builds the real ones; tests pass fakes.
+import type { Clock } from "../services/Clock/Clock.ts";
+import type { FileSystem } from "../services/FileSystem/FileSystem.ts";
+import type { Git } from "../services/Git/Git.ts";
+
+export type Config = {
+  /** The project to act on, when the host or the user names one (CATWALK_ROOT, CLAUDE_PROJECT_DIR). */
+  projectDir?: string;
+  /** The process's working directory. */
+  cwd: string;
+  /** How to run the catwalk CLI from a shell, e.g. `bun "/path/to/plugin/src/cli.ts"`. */
+  cliCommand: string;
+};
+
+export type Deps = { fs: FileSystem; clock: Clock; git: Git; config: Config };
+
+/** A short, stable hash of a JSON value. Deterministic, so not banned. */
+export function hash(value: unknown): string {
+  return Bun.hash(JSON.stringify(value) ?? "").toString(16).padStart(16, "0");
+}

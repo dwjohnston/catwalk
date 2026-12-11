@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="catwalk">
+<defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<rect width="64" height="64" rx="14" fill="#0e0b1a"/>
+<rect x="7.5" y="7.5" width="10" height="10" rx="2" fill="#2a2238"/>
+<rect x="20.5" y="7.5" width="10" height="10" rx="2" fill="#2a2238"/>
+<rect x="33.5" y="7.5" width="10" height="10" rx="2" fill="#2a2238"/>
+<rect x="46.5" y="7.5" width="10" height="10" rx="2" fill="#ffe9f1" filter="url(#glow)"/>
+<rect x="7.5" y="20.5" width="10" height="10" rx="2" fill="#2a2238"/>
+<rect x="20.5" y="20.5" width="10" height="10" rx="2" fill="#2a2238"/>
+<rect x="33.5" y="20.5" width="10" height="10" rx="2" fill="#c7a6ff" filter="url(#glow)"/>
+<rect x="46.5" y="20.5" width="10" height="10" rx="2" fill="#2a2238"/>
+<rect x="7.5" y="33.5" width="10" height="10" rx="2" fill="#2a2238"/>
+<rect x="20.5" y="33.5" width="10" height="10" rx="2" fill="#2ee6c5" filter="url(#glow)"/>
+<rect x="33.5" y="33.5" width="10" height="10" rx="2" fill="#2a2238"/>
+<rect x="46.5" y="33.5" width="10" height="10" rx="2" fill="#2a2238"/>
+<rect x="7.5" y="46.5" width="10" height="10" rx="2" fill="#ff5c8a" filter="url(#glow)"/>
+<rect x="20.5" y="46.5" width="10" height="10" rx="2" fill="#2a2238"/>
+<rect x="33.5" y="46.5" width="10" height="10" rx="2" fill="#2a2238"/>
+<rect x="46.5" y="46.5" width="10" height="10" rx="2" fill="#2a2238"/>
+</svg>

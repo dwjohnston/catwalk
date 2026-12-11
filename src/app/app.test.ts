@@ -1,0 +1,317 @@
+/**
+ * 🤖
+ * This file was created with AI
+ *
+ * Harness: Claude Code
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
+ * Supervising engineer: blacksheep-bot
+ *
+ *
+ * Humans: add your notes here
+ *
+ *
+ */
+
+// The hooks and the /catwalk command, driven the way the hosts drive them, on fake services.
+import { expect, test } from "bun:test";
+import { FakeClock } from "../services/Clock/FakeClock.ts";
+import { FakeFileSystem } from "../services/FileSystem/FakeFileSystem.ts";
+import { FakeGit } from "../services/Git/FakeGit.ts";
+import { runCatwalk } from "./commands.ts";
+import type { Deps } from "./deps.ts";
+import { type Host, type Input, type Output, handle } from "./hooks.ts";
+
+const ROOT = "/work/proj";
+const CONV = `${ROOT}/.catwalk/conversations/main`;
+const DRAFT = `${CONV}/draft.md`;
+
+function setup() {
+  const fs = new FakeFileSystem();
+  const git = new FakeGit(ROOT);
+  const d: Deps = { fs, clock: new FakeClock(), git, config: { cwd: ROOT, cliCommand: "catwalk" } };
+  const hook = (event: string, input: Input = {}, host: Host = "claude"): Promise<Output> =>
+    handle(d, event, { session_id: "s1", cwd: ROOT, ...input }, host);
+  const prompt = (text: string, host: Host = "claude") => hook("UserPromptSubmit", { prompt: text }, host);
+  const writeDraft = async (body: string) => fs.write(DRAFT, `${(await fs.read(DRAFT)) ?? ""}${body}`);
+  const reviseDraft = async (body: string) => fs.write(DRAFT, `${((await fs.read(DRAFT)) ?? "").replace(/-->\n[\s\S]*$/, "-->\n")}${body}`);
+  const stop = (input: Input = {}) => hook("Stop", input);
+  const graph = async () => JSON.parse((await fs.read(`${CONV}/graph.json`))!) as { focus: string | null; nodes: Record<string, { parent: string | null; rev: number; chat?: string }> };
+  const view = async () => (await fs.read(`${CONV}/conversation.md`))!;
+  return { d, fs, git, hook, prompt, writeDraft, reviseDraft, stop, graph, view };
+}
+
+// Claude Code reasons are coloured; compare the plain text.
+const reason = (o: Output) => String((o as { reason?: string })?.reason ?? "").replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"), "");
+const context = (o: Output) => String(((o as { hookSpecificOutput?: { additionalContext?: string } })?.hookSpecificOutput?.additionalContext) ?? "");
+
+test("hooks do nothing in a project where catwalk was never turned on", async () => {
+  const t = setup();
+  expect(await t.hook("SessionStart")).toBeUndefined();
+  expect(await t.prompt("hello")).toBeUndefined();
+  expect(t.fs.files.size).toBe(0);
+});
+
+test("/catwalk typed in Claude Code runs in the hook, with no model turn", async () => {
+  const t = setup();
+  const out = await t.prompt("/catwalk on");
+  expect(out).toMatchObject({ decision: "block", suppressOriginalPrompt: true });
+  expect(reason(out)).toContain("catwalk mode on");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toContain("*");
+  expect(reason(await t.prompt("/catwalk"))).toContain("catwalk mode  on");
+  expect(reason(await t.prompt("/catwalk set commit sometimes"))).toContain('no value "sometimes"');
+  expect(reason(await t.prompt("/catwalk frobnicate"))).toContain("unknown command");
+});
+
+test("a turn: the prompt prepares the draft, Stop takes it into the graph", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  const out = await t.prompt("Which cache should we use?");
+  expect(context(out)).toContain(`Write your reply into: ${DRAFT}`);
+  expect(context(out)).toContain("catwalk mode is on"); // the settings changed since the session began
+  await t.writeDraft("Use Redis.\n\n## Why\n\nIt's there.\n\n## Risks\n\nMemory.");
+  expect(await t.stop({ last_assistant_message: "n1: Redis" })).toBeUndefined();
+  const g = await t.graph();
+  expect(g.focus).toBe("n1");
+  const v = await t.view();
+  expect(v).toContain(">n1.2</span>");
+  expect(v).toContain(">Risks</span>");
+  expect(v).toContain("<p>Memory.</p>");
+  expect(v).toContain("<style>");
+  expect(await t.fs.read(`${CONV}/nodes/n1.md`)).toContain("## Risks");
+});
+
+test("branching, revising a section, and navigation with no model turn", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("q1");
+  await t.writeDraft("A1.\n\n## One\n\nx\n\n## Two\n\ny");
+  await t.stop();
+  await t.prompt("q2");
+  await t.writeDraft("A2.");
+  await t.stop();
+  await t.prompt("@n1 q3");
+  await t.writeDraft("A3.");
+  await t.stop();
+  expect((await t.graph()).nodes.n3!.parent).toBe("n1");
+
+  await t.prompt("@n1.2= make it shorter");
+  expect(await t.fs.read(DRAFT)).toContain("## Two\n\ny");
+  await t.reviseDraft("## Two\n\nshort");
+  await t.stop();
+  const g = await t.graph();
+  expect(g.nodes.n1!.rev).toBe(1);
+  expect(await t.fs.read(`${CONV}/nodes/n1.md`)).toContain("## One\n\nx\n\n## Two\n\nshort");
+
+  const dead = await t.prompt(":dead n2");
+  expect(reason(dead)).toContain("n2 marked dead");
+  expect(reason(await t.prompt(":map"))).toContain("· n2 A2.  [✕ dead]");
+  expect(reason(await t.prompt(":stage n2 n3 n1 n1.1"))).toContain("⚠️⚠️⚠️ refused: ");
+  // a prefixed prompt while staying is refused, with the warning
+  await t.prompt(":stay n3");
+  expect(reason(await t.prompt("@n1 q4"))).toContain("catwalk: ⚠️⚠️⚠️ refused: ");
+  expect(reason(await t.prompt(":unstay"))).not.toContain("⚠️");
+});
+
+test("a reply given only in the chat is sent back once, then kept", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("hi");
+  expect(reason(await t.stop({ last_assistant_message: "Hello there." }))).toContain("write your reply into");
+  expect(await t.stop({ last_assistant_message: "Hello there.", stop_hook_active: true })).toBeUndefined();
+  expect(await t.fs.read(`${CONV}/nodes/n1.md`)).toContain("Hello there.");
+});
+
+test("catwalk's own files are write-protected, except the draft", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  const deny = await t.hook("PreToolUse", { tool_name: "Write", tool_input: { file_path: `${CONV}/graph.json` } });
+  expect(deny).toMatchObject({ hookSpecificOutput: { permissionDecision: "deny" } });
+  expect(await t.hook("PreToolUse", { tool_name: "Write", tool_input: { file_path: DRAFT } })).toBeUndefined();
+  expect(await t.hook("PreToolUse", { tool_name: "Bash", tool_input: { command: "rm -rf .catwalk/x" } })).toMatchObject({ hookSpecificOutput: { permissionDecision: "deny" } });
+});
+
+test("commit never denies history-writing git commands", async () => {
+  const t = setup();
+  await t.prompt("/catwalk set commit never");
+  const bash = (command: string) => t.hook("PreToolUse", { tool_name: "Bash", tool_input: { command } });
+  expect(await bash("git -C x commit -m hi")).toMatchObject({ hookSpecificOutput: { permissionDecision: "deny" } });
+  expect(await bash("git push origin main")).toBeDefined();
+  expect(await bash("git status && git diff")).toBeUndefined();
+});
+
+test("commit always refuses one stop while a file edited this turn is uncommitted", async () => {
+  const t = setup();
+  await t.prompt("/catwalk set commit always");
+  await t.prompt("change a file");
+  await t.hook("PostToolUse", { tool_name: "Edit", tool_input: { file_path: `${ROOT}/src/a.ts` } });
+  t.git.dirty.add("src/a.ts");
+  expect(reason(await t.stop())).toContain("src/a.ts");
+  expect(await t.stop({ stop_hook_active: true })).toBeUndefined();
+  await t.prompt("again");
+  await t.hook("PostToolUse", { tool_name: "Edit", tool_input: { file_path: `${ROOT}/src/a.ts` } });
+  t.git.dirty.clear();
+  expect(await t.stop()).toBeUndefined();
+});
+
+test("Copilot: its own output shape, and the Claude registration stands aside", async () => {
+  const t = setup();
+  await runCatwalk(t.d, ["set", "commit", "never"], ROOT);
+  // the payload as Copilot CLI sends it to a hook registered as PreToolUse
+  const deny = await t.hook("PreToolUse", { timestamp: "2026-12-08T22:42:32.424Z", tool_name: "Bash", tool_input: { command: "git commit -m x" } }, "copilot");
+  expect(deny).toMatchObject({ permissionDecision: "deny" });
+  expect(await t.hook("PreToolUse", { tool_name: "bash", toolArgs: JSON.stringify({ command: "git commit -m x" }) }, "copilot")).toMatchObject({ permissionDecision: "deny" });
+  expect(await t.hook("PreToolUse", { timestamp: 1, tool_name: "Bash", tool_input: { command: "git commit" } }, "claude")).toBeUndefined();
+  // a settings change made mid-turn arrives with the next tool call
+  expect(await t.hook("PostToolUse", { tool_name: "Bash" }, "copilot")).toMatchObject({ additionalContext: expect.stringContaining("commit = never") });
+});
+
+test("Copilot: /catwalk runs in the prompt hook, with no model turn and no node", async () => {
+  const t = setup();
+  const on = await t.prompt("/catwalk on", "copilot");
+  expect(on).toMatchObject({ decision: "block" });
+  expect(on).not.toHaveProperty("suppressOriginalPrompt");
+  expect(reason(on)).toContain("catwalk mode on");
+  expect(reason(await t.prompt("/catwalk set commit never", "copilot"))).toContain("never");
+  expect(Object.keys((await t.graph()).nodes)).toEqual([]);
+});
+
+test("Copilot: a settings change arrives with the next prompt, and a prompt gets its draft", async () => {
+  const t = setup();
+  await runCatwalk(t.d, ["on"], ROOT);
+  await t.hook("SessionStart", {}, "copilot");
+  await runCatwalk(t.d, ["set", "commit", "never"], ROOT);
+  const out = String((await t.prompt("hello", "copilot") as { additionalContext?: string })?.additionalContext ?? "");
+  expect(out).toContain("commit = never");
+  expect(out).toContain(DRAFT);
+  // Edit as Copilot sends it: `path`, not `file_path`
+  const edit = await t.hook("PreToolUse", { tool_name: "Edit", tool_input: { path: `${ROOT}/.catwalk/state.json`, old_str: "a", new_str: "b" } }, "copilot");
+  expect(edit).toMatchObject({ permissionDecision: "deny" });
+  expect(await t.hook("PreToolUse", { tool_name: "Edit", tool_input: { path: DRAFT, old_str: "a", new_str: "b" } }, "copilot")).toBeUndefined();
+});
+
+test("Copilot: the last reply is read from its events.jsonl transcript", async () => {
+  const t = setup();
+  await runCatwalk(t.d, ["on"], ROOT);
+  await t.prompt("hello", "copilot");
+  const transcript = `${ROOT}/events.jsonl`;
+  await t.fs.write(transcript, [
+    { type: "assistant.message", data: { content: "", toolRequests: [{ toolCallId: "t1" }] } },
+    { type: "tool.execution_complete", data: { toolCallId: "t1" } },
+    { type: "assistant.message", data: { content: "Hi there, answered only in the chat." } },
+    { type: "assistant.turn_end", data: { turnId: "1" } },
+  ].map((e) => JSON.stringify(e)).join("\n"));
+  // sent back once to write the draft, then the chat reply is kept as the node
+  expect(reason(await t.hook("Stop", { transcript_path: transcript, stop_hook_active: false }, "copilot"))).toContain(DRAFT);
+  await t.hook("Stop", { transcript_path: transcript, stop_hook_active: true }, "copilot");
+  expect((await t.graph()).nodes.n1?.chat ?? "").toBe("");
+  expect(await t.fs.read(`${CONV}/nodes/n1.md`)).toContain("answered only in the chat");
+});
+
+test("Copilot: the Stop hook's reason, passed back in as a prompt, continues the turn", async () => {
+  const t = setup();
+  await runCatwalk(t.d, ["on"], ROOT);
+  await runCatwalk(t.d, ["set", "commit", "always"], ROOT);
+  await t.prompt("hello", "copilot");
+  await t.hook("PostToolUse", { tool_name: "Edit", tool_input: { path: `${ROOT}/src/a.ts` } }, "copilot");
+  t.git.dirty.add("src/a.ts");
+  // answered only in the chat, with an uncommitted edit: sent back for both
+  const sentBack = reason(await t.hook("Stop", { last_assistant_message: "4" }, "copilot"));
+  expect(sentBack).toContain(DRAFT);
+  expect(sentBack).toContain("src/a.ts");
+  // Copilot runs the prompt hook on the reason: no new node, the draft is kept
+  expect(await t.prompt(sentBack, "copilot")).toBeUndefined();
+  await t.writeDraft("2 + 2 = 4.\n");
+  expect(await t.hook("Stop", { stop_hook_active: true }, "copilot")).toBeUndefined();
+  const g = await t.graph();
+  expect(Object.keys(g.nodes)).toEqual(["n1"]);
+  expect(await t.fs.read(`${CONV}/nodes/n1.md`)).toContain("2 + 2 = 4.");
+  // the user's next prompt is a new node as usual
+  await t.prompt("and 3+3?", "copilot");
+  expect(await t.fs.read(DRAFT)).toContain("n2");
+});
+
+test("new and switch conversations", async () => {
+  const t = setup();
+  const run = (...argv: string[]) => runCatwalk(t.d, argv, ROOT);
+  await run("on");
+  expect((await run("switch", "other")).ok).toBe(false);
+  expect((await run("new", "other")).out).toContain('started conversation "other"');
+  expect((await run("new", "other")).ok).toBe(false);
+  expect((await run("new", "../x")).ok).toBe(false);
+  expect((await run("switch", "main")).ok).toBe(true);
+  expect((await run(":map")).out).toContain("empty");
+});
+
+test("the view: commands folded away at the top, each reply in full in its card", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("q1");
+  await t.writeDraft("First answer.\n\n## Part\n\nThe whole part, not one line of it.\n\nA second paragraph.");
+  await t.stop();
+  await t.prompt("q2");
+  await t.writeDraft("Second answer.");
+  await t.stop();
+  const v = await t.view();
+  expect(v.indexOf("<details><summary>Prompt prefixes and commands")).toBeLessThan(v.indexOf("<style>"));
+  for (const cmd of [":dead", ":alive", ":delete", ":splice", ":squash", ":extract", ":fold", ":unfold", ":stage", ":stay", ":unstay", ":end", ":active", ":map"]) expect(v).toContain(`\`${cmd}`);
+  // every section's whole text is in the card, and nothing is repeated below the graph:
+  expect(v).toContain("<p>A second paragraph.</p>");
+  expect(v.split("Second answer.").length).toBe(3);
+  // the full-screen popover holds the card a second time, untruncated
+  expect(v.split("A second paragraph.").length).toBe(3);
+  expect(v).toContain('popovertarget="cw-fs-n1"');
+  expect(v).toContain('<div id="cw-fs-n1" class="cw-pop" popover>');
+  // section titles are bold
+  expect(v).toMatch(/font-weight:700;font-size:12.5px;line-height:1.25">Part</);
+});
+
+test("what a delete removes is gone from the view at once", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("q1");
+  await t.writeDraft("A1.\n\n## Keep\n\nk\n\n## Drop\n\nd");
+  await t.stop();
+  await t.prompt("q2");
+  await t.writeDraft("A2.");
+  await t.stop();
+  await t.prompt("@n1");
+  expect(reason(await t.prompt(":delete n2 n1.2"))).toContain("deleted");
+  const v = await t.view();
+  expect(v).not.toContain("deleted");
+  expect(v).not.toContain(">n2<");
+  expect(v).not.toContain("n1.2");
+  expect(v).toContain(">n1.1</span>");
+});
+
+test(".catwalk/prompt.md: written with the built-in instructions, and the user's edits replace them", async () => {
+  const t = setup();
+  const run = (...argv: string[]) => runCatwalk(t.d, argv, ROOT);
+  await run("on");
+  const file = `${ROOT}/.catwalk/prompt.md`;
+  expect(await t.fs.read(file)).toContain("catwalk mode is on");
+  expect((await run("prompt")).out).toContain(".catwalk/prompt.md");
+  await t.fs.write(file, "## my catwalk\n\nWrite haiku into the draft.");
+  const ctx = context(await t.prompt("q1"));
+  expect(ctx).toContain("Write haiku into the draft.");
+  expect(ctx).not.toContain("## catwalk mode is on");
+  expect((await run("prompt", "reset")).ok).toBe(true);
+  expect(await t.fs.read(file)).toContain("## catwalk mode is on");
+  expect(JSON.parse((await t.fs.read(`${ROOT}/.catwalk/state.json`))!)).not.toHaveProperty("prompt");
+  expect(context(await t.prompt("q2"))).toContain("## catwalk mode is on");
+});
+
+test("SessionStart gives the agent the conversation from the first reply to the focus", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("Which cache should we use?");
+  await t.writeDraft("Use Redis.");
+  await t.stop({ last_assistant_message: "n1: Redis" });
+  await t.prompt("And for queues?");
+  await t.writeDraft("Use SQS.");
+  await t.stop({ last_assistant_message: "n2: SQS" });
+  const out = context(await t.hook("SessionStart"));
+  expect(out).toContain("Which cache should we use?");
+  expect(out).toContain("Use Redis.");
+  expect(out).toContain("And for queues?");
+  expect(out).toContain("Use SQS.");
+});

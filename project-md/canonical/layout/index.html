@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<!--
+🤖
+This file was created with AI
+
+Harness: Claude Code
+Model: Claude Opus 5.5
+Session Id: session_01LCLeLmEngzfyX5X72BnpKC
+Supervising engineer: Claude
+
+Humans: add your notes here
+
+The approved layout prototype, "Conversation graph layout, iteration 4"
+(https://claude.ai/artifact/95A4zMCDMCwtieyPb9hRJ4), as published.
+src/domain/layout/prototype/iteration4.js is its renderer without the page controls.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conversation graph layout iteration4</title>
+<meta name="claude:search" content="A prototype that draws a branching conversation graph as static HTML and CSS on 12-column grids with media-query breakpoints, so it can live inside a markdown preview. Drag a width slider to resize a pseudo preview window, tune how many columns the active branch takes at each breakpoint, and toggle a column overlay. Like a tree or org-chart layout test bench.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Libre+Caslon+Text:wght@400&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a quiet test bench; labels and controls, no decoration.
+IDEA: a lab bench beside a specimen: controls on the left, a resizable pseudo markdown preview on the right.
+PICTURE: the rendered graph itself, inside a frame whose width the slider sets, so real media queries fire.
+COLOUR and TYPE: white and ink, deep teal for focus, amber for stage; Libre Caslon title, Inter for everything else.
+LAYOUT: title row, then a two-column bench (controls 300px, preview fills), stacking under 900px.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ecec);--mut:light-dark(#5b6168,#9aa6a8);--rule:light-dark(#d9dcdf,#26333a);--teal:light-dark(#0b5d63,#5cc6c9);--panel:light-dark(#f3f5f5,#121d20)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1800px;margin:0 auto}
+h1{font:400 clamp(30px,4vw,44px)/1.05 "Libre Caslon Text",Georgia,serif;margin:0;text-wrap:balance}
+.lede{color:var(--mut);margin:10px 0 0;max-width:72ch}
+.bench{display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px;align-items:start;padding-top:0}
+@media(max-width:900px){.bench{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:flex;flex-direction:column;gap:14px;position:sticky;top:12px}
+@media(max-width:900px){.ctl{position:static}}
+label,legend{font-size:14px;font-weight:600;display:block;margin-bottom:4px}
+select,input[type=number]{width:100%;font:16px Inter,system-ui,sans-serif;padding:8px 10px;min-height:44px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink)}
+.note{font-size:14px;color:var(--mut);margin:0}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{font:600 14px Inter,system-ui,sans-serif;min-height:44px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;padding:6px 10px}
+button:hover{border-color:var(--teal)}
+button.primary{background:var(--teal);border-color:var(--teal);color:var(--bg)}
+button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.msg{font-size:14px;min-height:1.5em;color:var(--teal);margin:0}
+.msg.err{color:light-dark(#b3261e,#f28b82)}
+.seg{display:flex;gap:6px 12px;font-size:14px;align-items:center;flex-wrap:wrap}
+.seg label{font-weight:400;display:inline-flex;gap:6px;align-items:center;margin:0;min-height:32px}
+fieldset{border:1px solid var(--rule);border-radius:6px;padding:8px 10px 10px;margin:0}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.trio label{font-weight:400;font-size:12px;color:var(--mut);margin:0 0 2px}
+.framehead{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.framehead h2{font:600 15px Inter,sans-serif;margin:0}
+.wrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.wrow input[type=range]{flex:1 1 260px;accent-color:var(--teal);min-height:32px}
+.wrow output{font:600 15px Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bp{font-size:13px;padding:2px 8px;border-radius:10px;background:var(--panel);color:var(--teal);font-weight:600;white-space:nowrap}
+.stage{overflow:hidden;border:1px solid var(--rule);border-radius:8px;background:var(--panel);padding:10px}
+#pvbox{position:relative;overflow:hidden;border-radius:4px;box-shadow:0 0 0 1px var(--rule);background:#fff}
+#pv{position:absolute;top:0;left:0;display:block;border:0;background:#fff;transform-origin:0 0}
+details{margin-top:14px;font-size:14px}summary{cursor:pointer;color:var(--mut);min-height:32px}
+pre{overflow-x:auto;background:var(--panel);padding:10px;border-radius:6px;font-size:12px;max-height:280px}
+code{overflow-wrap:anywhere}
+ul.dec{font-size:14px;color:var(--mut);padding-left:18px;margin:6px 0 0}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Conversation graph layout, iteration 4</h1>
+  <p class="lede">Breakpoints at 900 and 1200px, 600px the smallest supported. The slider sets the width of a pseudo markdown preview; the markup inside it carries its own media queries, so they fire as they would in the VS Code preview. Tuned on scenario 7c; other scenarios may look rough.</p>
+</header>
+
+<div class="band bench">
+  <aside class="ctl" aria-label="Controls">
+    <div><label for="scn">Scenario</label><select id="scn"></select><p class="note" id="scnNote"></p></div>
+    <fieldset><legend>Active node width (columns of 12)</legend>
+      <div class="trio">
+        <div><label for="a0">600–899</label><input type="number" id="a0" min="1" max="11" value="8"></div>
+        <div><label for="a1">900–1199</label><input type="number" id="a1" min="1" max="11" value="6"></div>
+        <div><label for="a2">1200+</label><input type="number" id="a2" min="1" max="11" value="5"></div>
+      </div>
+      <p class="note" style="margin:8px 0 4px;font-weight:600;color:var(--ink)">Sibling lane minimum (columns)</p>
+      <div class="trio">
+        <div><label for="s0">600–899</label><input type="number" id="s0" min="1" max="6" value="1"></div>
+        <div><label for="s1">900–1199</label><input type="number" id="s1" min="1" max="6" value="1"></div>
+        <div><label for="s2">1200+</label><input type="number" id="s2" min="1" max="6" value="1"></div>
+      </div>
+    </fieldset>
+    <div><label for="tgt">Node or section</label><select id="tgt"></select></div>
+    <div class="btns">
+      <button data-op="focus">Focus</button>
+      <button data-op="stage">Stage / unstage</button>
+      <button data-op="dead">Dead / alive</button>
+      <button data-op="fold">Fold / unfold</button>
+      <button data-op="stay">Stay / release</button>
+      <button data-op="delete">Delete</button>
+      <button data-op="taller">Revise: taller</button>
+      <button data-op="shorter">Revise: shorter</button>
+    </div>
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <div class="btns"><button data-op="reset">Reset scenario</button><button class="primary" id="copy">Copy HTML</button></div>
+    <div class="seg">
+      <label><input type="checkbox" id="grid"> Show 12-column grid</label>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="Preview background">Preview on
+      <label><input type="radio" name="bgc" value="light" checked> light</label>
+      <label><input type="radio" name="bgc" value="dark"> dark</label>
+    </div>
+    <details><summary>Layout decisions</summary>
+      <ul class="dec">
+        <li>One 12-column grid for the whole graph. Every block below the root is a subgrid, so every node spans whole root columns, but each block keeps its own rows and a tall card does not push its cousins down.</li>
+        <li>The active branch is a spine: its connector runs down the same columns at every depth, at least the active node width for the band, so the teal line is straight. Each node on it takes the full width of its block (the spine plus every lane below it), so a node is only as narrow as the branches under it force it to be.</li>
+        <li>The spine always sits at the left edge. Each level's living siblings get a lane of whole columns to its right, in their original order; dead siblings get a one-column lane at the far right. Moving the focus moves siblings, never the spine.</li>
+        <li>If the lanes do not all fit, the shallowest levels give theirs up first and list their siblings in an "Also here" strip, so the levels near the focus keep their lanes.</li>
+        <li>Spare columns widen the most crowded lane, up to one spine width per sibling, so no sibling is wider than the active branch. Anything left over widens the spine.</li>
+        <li>Off the active branch, children sit side by side when each can have a column, and otherwise stack down a rail. A node in a block under two columns wide folds its children into a "· N below" note.</li>
+        <li>Every value that changes between bands is an inline custom property (--gc0, --gc1, --gc2…) switched by two media queries.</li>
+      </ul>
+    </details>
+  </aside>
+
+  <main>
+    <div class="framehead">
+      <h2>Pseudo preview</h2>
+      <div class="wrow">
+        <input type="range" id="vw" min="600" max="1600" step="10" value="900" list="bps" aria-label="Preview width">
+        <datalist id="bps"><option value="600"></option><option value="900"></option><option value="1200"></option></datalist>
+        <output id="vwo" for="vw">900px</output>
+        <span class="bp" id="bpn"></span><span class="note" id="zoom"></span>
+      </div>
+    </div>
+    <div class="stage" id="stage"><div id="pvbox"><iframe id="pv" title="Pseudo markdown preview"></iframe></div></div>
+    <details><summary>Static markup</summary><pre><code id="src"></code></pre></details>
+  </main>
+</div>
+
+<script>
+{
+// ---------------- scenarios ----------------
+const T5='A-B A-C C-D D-E', T3='A-B A-C C-D D-E D-F D-G';
+const SC=[{id:'1'},{id:'2',s:[{id:'1'},{id:'2'}]},{id:'3'}];
+const S=(id,title,edges,o={})=>Object.assign({id,title,edges},o);
+const GROUPS=[
+ ['1 · Deep active branch',[
+  S('1a','Base case',T5,{focus:'E'}),
+  S('1b','B taller than C',T5,{focus:'E',h:{B:6}}),
+  S('1c','C taller than B',T5,{focus:'E',h:{C:6}}),
+  S('1d','B taller than C, D and E combined',T5,{focus:'E',h:{B:16,C:2,D:2,E:2}}),
+  S('1e','B is dead',T5,{focus:'E',st:{B:'d'}}),
+  S('1f','B is collapsed but alive',T5,{focus:'E',st:{B:'c'}})]],
+ ['2 · Collapsed sibling',[S('2a','C is collapsed',T5,{focus:'B',st:{C:'c'}})]],
+ ['3 · Fan-out at depth',[
+  S('3a','Base case',T3,{focus:'F'}),
+  S('3b','D collapsed and focused',T3,{focus:'D',st:{D:'c'}}),
+  S('3c','B and G are staged',T3,{focus:'F',stg:['B','G']}),
+  S('3d','D has six children','A-B A-C C-D D-E D-F D-G D-H D-I D-J',{focus:'F'})]],
+ ['4 · Stayed node',[
+  S('4a','A leaf is stayed',T5,{focus:'E',stay:'E'}),
+  S('4b','A node with children is stayed',T5,{focus:'D',stay:'D'})]],
+ ['5 · Sub-sections',[
+  S('5a','A node with sections',T5,{focus:'E',secs:{C:SC}}),
+  S('5b','A sibling with sections',T5,{focus:'E',secs:{C:SC,B:[{id:'1'},{id:'2'}]},h:{'B.1':6,'B.2':6}}),
+  S('5c','Revising a section in place',T5,{focus:'C.2',secs:{C:SC}}),
+  S('5d','Stayed on a sub-section',T5,{focus:'C.2.1',stay:'C.2.1',secs:{C:SC}}),
+  S('5e','Deleting sections',T5,{focus:'E',secs:{C:SC},st:{'C.1':'x','C.2.2':'x'}}),
+  S('5f','Deleting a section with sub-sections',T5,{focus:'E',secs:{C:SC},st:{'C.2':'x','C.2.1':'x','C.2.2':'x'}}),
+  S('5g','Dead and collapsed sections',T5,{focus:'E',secs:{C:SC},st:{'C.1':'d','C.2':'c'}}),
+  S('5i','Uneven section heights',T5,{focus:'E',secs:{C:SC},h:{'C.1':8}})]],
+ ['6 · Deleting nodes',[
+  S('6a','Deleting a node mid-chain','A-B A-C C-E C~D',{focus:'E'}),
+  S('6b','Deleting a range','A-B A-E A~C C~D',{focus:'E'})]],
+ ['7 · Hard shapes',[
+  S('7a','Two deep branches','A-B B-F F-G G-H A-C C-D D-E',{focus:'E'}),
+  S('7b','A long chain','A-B A-C C-D D-E E-F F-G G-H H-I I-J J-K K-L L-M',{focus:'M'}),
+  S('7c','A wide fan-out at the root','A-B A-C A-G A-H A-I A-J C-D D-E',{focus:'E'}),
+  S('7c-2','Wide fan-out, three dead','A-B A-C A-G A-H A-I A-J C-D D-E',{focus:'E',st:{B:'d',H:'d',J:'d'}}),
+  S('7d','Many dead siblings','A-B A-C C-D D-E D-F D-G D-H D-I D-J',{focus:'F',st:{E:'d',G:'d',H:'d',I:'d'}}),
+  S('7e','Small branches at many levels','A-B A-C B-D B-E C-F C-G C-H D-I D-J F-K F-L G-M G-N K-O K-P M-Q M-R Q-S Q-T',{focus:'S'})]],
+ ['8 · Changes between turns',[
+  S('8a','The focus jumps to another branch','A-B A-C C-D D-E B-F',{focus:'F',prev:'E'}),
+  S('8b','A revision makes an ancestor taller',T5,{focus:'C',h:{C:10}})]],
+ ['9 · States that meet',[
+  S('9a','A staged node hidden by a collapse',T3,{focus:'D',st:{D:'c'},stg:['G']}),
+  S('9a-2','Focus on a staged node hidden by a fold',T3,{focus:'G',st:{D:'c'},stg:['G']}),
+  S('9b','Collapsing a stayed node',T5,{stay:'D',prev:'D',st:{D:'c'}}),
+  S('9c','A dead end above the focus',T5,{prev:'E',st:{D:'d'}})]]
+];
+const ALL=GROUPS.flatMap(g=>g[1]);
+
+// ---------------- state ----------------
+let st;
+function load(sc){
+  const par={},order=[],ghost=new Set();let root=null;
+  for(const tok of sc.edges.split(' ')){
+    const g=tok.includes('~'),[f,t]=tok.split(g?'~':'-');
+    if(!root)root=f; if(!order.includes(f))order.push(f);
+    par[t]=f;order.push(t);if(g)ghost.add(t);
+  }
+  return {sc,root,par,order,ghost,secs:JSON.parse(JSON.stringify(sc.secs||{})),st:Object.assign({},sc.st),h:Object.assign({},sc.h),
+    stg:[...(sc.stg||[])],stay:sc.stay||null,focus:sc.focus||null,prev:sc.prev||null};
+}
+
+// ---------------- helpers ----------------
+const isSec=id=>id.includes('.');
+const up=(s,id)=>isSec(id)?id.slice(0,id.lastIndexOf('.')):s.par[id];
+const kids=(s,id)=>s.order.filter(n=>s.par[n]===id);
+const folded=(s,id)=>s.st[id]==='c'||s.st[id]==='d';
+function hidden(s,id){for(let x=up(s,id);x;x=up(s,x))if(folded(s,x))return true;return false}
+function pathSet(s){const p=new Set();for(let x=s.focus;x;x=up(s,x))p.add(x);return p}
+function desc(s,id){const out=[];const walk=n=>kids(s,n).forEach(k=>{out.push(k);walk(k)});walk(id);return out}
+function allSecIds(s){const out=[];for(const n in s.secs){const w=(full,arr)=>arr.forEach(c=>{const id=full+'.'+c.id;out.push(id);if(c.s)w(id,c.s)});w(n,s.secs[n])}return out}
+const esc=t=>String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+// ---------------- palette (fixed: the drawing sits on its own white panel) ----------------
+const K={ink:'#14161a',mut:'#5b6168',line:'#9aa3a8',teal:'#0b5d63',tint:'#dcecec',stay:'#9ccfd1',amb:'#a15c00',ambbg:'#f8ecd9',dead:'#eceeef',red:'#b3261e',redbg:'#fdecea',bar:'#d6dadd',white:'#ffffff'};
+const FONT='font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Inter,system-ui,sans-serif;';
+const pill=(t,bg,fg)=>`<span style="display:inline-block;padding:0 6px;border-radius:9px;background:${bg};color:${fg};font-size:11px;font-weight:600;line-height:18px;white-space:nowrap">${t}</span>`;
+const WID=[92,78,86,64,88,72,81,69];
+const bars=(n,off=0)=>Array.from({length:n},(_,i)=>`<div style="height:6px;border-radius:3px;background:${K.bar};margin-top:6px;width:${WID[(i+off)%WID.length]}%"></div>`).join('');
+
+function badges(s,id,P){
+  let b='';
+  if(s.focus===id)b+=pill('* focus',K.teal,K.white);
+  if(s.stay===id)b+=pill('= stayed',K.teal,K.white);
+  if(s.stg.includes(id))b+=pill('◆ staged',K.amb,K.white);
+  if(s.prev===id&&s.focus!==id)b+=pill('was *',K.white,K.teal).replace('background:#ffffff','background:#ffffff;border:1px dashed '+K.teal);
+  return b;
+}
+function hiddenNote(s,id){
+  const d=desc(s,id);const n=d.length;let t=n?`${n} hidden`:'';
+  const onStage=d.filter(x=>s.stg.includes(x));
+  if(onStage.length)t+=(t?' · ':'')+onStage.join(', ')+' on stage';
+  if(s.focus&&d.includes(s.focus))t+=' · focus on stage';
+  if(!s.focus&&s.prev&&d.includes(s.prev))t+=` · focus was on ${s.prev}`;
+  return t;
+}
+
+// ---------------- sections ----------------
+function secBox(s,full,o,P){
+  const k=s.st[full]||'',f=s.focus===full,on=P.has(full),stg=s.stg.includes(full),stay=s.stay===full;
+  const head=`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-weight:600;font-size:12px">`;
+  if(k==='x')return `<div style="margin-top:6px;border:1px dashed ${K.red};border-radius:4px;padding:3px 8px;color:${K.red};background:${K.redbg};font-size:12px">− ${full} · deleted</div>`;
+  if(k==='d')return `<div style="margin-top:6px;border:1px dashed ${K.line};border-radius:4px;padding:3px 8px;color:${K.mut};background:${K.dead};font-size:12px">✕ ${full} · dead end</div>`;
+  const border=f||stay?`3px solid ${K.teal}`:stg?`2px solid ${K.amb}`:on?`1.5px solid ${K.teal}`:`1px solid ${K.line}`;
+  const bg=stay?K.stay:f?K.tint:stg?K.ambbg:K.white;
+  if(k==='c'){const n=allSecIds(s).filter(x=>x.startsWith(full+'.')).length;
+    return `<div style="margin-top:6px;border:${border};border-style:${f?'solid':'dashed'};border-radius:4px;padding:3px 8px;background:${bg};font-size:12px">${head}<span>▸ ${full}</span>${badges(s,full,P)}<span style="font-weight:400;color:${K.mut}">${n} hidden</span></div></div>`}
+  const inner=(o.s||[]).map(c=>secBox(s,full+'.'+c.id,c,P)).join('');
+  return `<div style="margin-top:6px;border:${border};border-radius:4px;padding:4px 8px 6px;background:${bg}">${head}<span>${full}</span>${badges(s,full,P)}</div>${inner||bars(s.h[full]||1,full.length)}</div>`;
+}
+
+// ---------------- cards ----------------
+function card(s,id,P){
+  const k=s.st[id]||'',f=s.focus===id,on=P.has(id),stg=s.stg.includes(id),stay=s.stay===id,prev=s.prev===id&&!f;
+  const base=`box-sizing:border-box;width:100%;margin:0 auto;border-radius:6px;color:${K.ink};${FONT}font-size:13px;line-height:1.35;`;
+  const head=`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-weight:600">`;
+  if(s.ghost.has(id))return `<div style="${base}border:1.5px dashed ${K.red};background:${K.redbg};color:${K.red};padding:3px 8px">− ${id} · deleted</div>`;
+  if(stg)return `<div style="${base}border:2px dashed ${K.amb};background:${K.ambbg};padding:3px 8px">${head}<span>⤓ ${id}</span>${f?pill('* focus',K.teal,K.white):''}<span style="font-weight:400;color:${K.mut}">on stage, below</span></div></div>`;
+  if(k==='d')return `<div style="${base}border:1.5px dashed ${K.line};background:${K.dead};color:${K.mut};padding:3px 5px;white-space:nowrap;overflow:hidden;text-overflow:clip" title="${id} · dead end">${id}&nbsp;✕ <span style="font-size:11px">dead end</span>${(()=>{const t=hiddenNote(s,id);return t?`<div style="font-size:11px;white-space:normal">${t}</div>`:''})()}</div>`;
+  if(k==='c'){const t=hiddenNote(s,id);
+    const border=f||stay?`3px solid ${K.teal}`:prev?`2px dashed ${K.teal}`:on?`1.5px dashed ${K.teal}`:`1.5px dashed ${K.ink}`;
+    return `<div style="${base}border:${border};background:${stay?K.stay:on?K.tint:K.white};padding:4px 8px">${head}<span>▸ ${id}</span>${badges(s,id,P)}</div>${t?`<div style="font-size:11px;color:${K.mut}">${t}</div>`:''}</div>`}
+  const border=f||stay?`3px solid ${K.teal}`:prev?`2px dashed ${K.teal}`:on?`1.5px solid ${K.teal}`:`1.5px solid ${K.ink}`;
+  const bg=stay?K.stay:on?K.tint:K.white;
+  const secs=s.secs[id];
+  const body=secs?secs.map(c=>secBox(s,id+'.'+c.id,c,P)).join(''):bars(s.h[id]||2,id.charCodeAt(0));
+  return `<div style="${base}border:${border};background:${bg};padding:6px 8px 8px">${head}<span>${id}</span>${badges(s,id,P)}</div>${body}</div>`;
+}
+
+// ---------------- breakpoints ----------------
+// Three bands: below 900, 900–1199, 1200 and up. Any value that differs between bands becomes
+// inline custom properties (--gc0/--gc1/--gc2 …) and a class that the style block below switches.
+const BPS=[900,1200];
+const CFG={act:[8,6,5],sib:[1,1,1]};
+const P3=f=>[0,1,2].map(f);
+const same=v=>v.every(x=>x===v[0]);
+const PROP={gc:'grid-column',gr:'grid-row',dp:'display',ml:'margin-left',w:'width',gt:'grid-template-columns',mw:'max-width',bl:'border-left',pl:'padding-left',pt:'padding-top',bt:'border-top',br:'border-right',pr:'padding-right',bg:'background'};
+function R(o){const c=[];let sty='';for(const k in o){const v=o[k];if(same(v))sty+=`${PROP[k]}:${v[0]};`;else{c.push('cg-'+k);sty+=v.map((x,i)=>`--${k}${i}:${x};`).join('')}}return [c.length?` class="${c.join(' ')}"`:'',sty]}
+const CSS=['',`@media (min-width:${BPS[0]}px){`,`@media (min-width:${BPS[1]}px){`].map((p,i)=>p+Object.entries(PROP).map(([k,css])=>`.cg-${k}{${css}:var(--${k}${i})}`).join('')+(p?'}':'')).join('');
+
+// ---------------- layout ----------------
+// One 12-column grid for the whole graph. Every block below the root is a subgrid
+// (grid-template-columns: subgrid), so it shares the root's column lines but keeps its own rows.
+// The active branch is a spine: the same columns at every depth. Each level's siblings get lanes of
+// whole columns beside the spine; a level that cannot get its lanes lists its siblings in a strip instead.
+const vkids=(s,id)=>folded(s,id)||s.ghost.has(id)?[]:kids(s,id);
+function weight(s,id){if(s.ghost.has(id))return .6;if(s.st[id]==='d')return .6;const k=vkids(s,id);return k.length?k.reduce((a,c)=>a+weight(s,c),0):1}
+// split n columns among weights, at least 1 each (callers guarantee ws.length<=n)
+function spansN(ws,n){
+  const W=ws.reduce((a,b)=>a+b,0),raw=ws.map(w=>n*w/W);
+  const sp=raw.map(r=>Math.max(1,Math.floor(r)));let left=n-sp.reduce((a,b)=>a+b,0);
+  const ord=raw.map((r,i)=>[r-Math.floor(r),i]).sort((a,b)=>b[0]-a[0]);
+  for(let j=0;left>0;j++,left--)sp[ord[j%ord.length][1]]++;
+  while(left<0){const i=sp.indexOf(Math.max(...sp));sp[i]--;left++}
+  return sp;
+}
+const starts=sp=>{let x=1;return sp.map(n=>{const v=x;x+=n;return v})};
+const G12='display:grid;grid-template-columns:repeat(12,minmax(0,1fr));';
+const SUB='display:grid;grid-template-columns:subgrid;';
+const pct=x=>(Math.round(x*10000)/100)+'%';
+const r3=x=>Math.round(x*1000)/1000;
+const fr=f=>{f=r3(Math.min(.999,Math.max(.001,f)));return `${f}fr ${r3(1-f)}fr`};
+const LINE=`1.5px solid ${K.line}`,TEAL=`3px solid ${K.teal}`;
+const isDead=(s,k)=>s.st[k]==='d'||s.ghost.has(k);
+
+// A node off the active branch, in a block W[b] columns wide. Its card fills the block. Its children sit
+// side by side when each can have a column, otherwise they stack down a rail.
+function offBlock(s,id,P,W){
+  const ks=vkids(s,id);
+  const top=`<div style="grid-column:1/-1;grid-row:1;padding:0 3px">${card(s,id,P)}</div>`;
+  if(!ks.length)return top;
+  // in a block under two columns wide there is no room to nest: the children fold into a note
+  const tight=W.map(w=>w<2),nd=desc(s,id).length;
+  const [nc,ns]=R({dp:P3(b=>tight[b]?'block':'none')});
+  const note=`<div${nc} style="${ns}grid-column:1/-1;grid-row:2;padding:2px 6px 0;font-size:11px;line-height:1.25;color:${K.mut};${FONT}">· ${nd} below</div>`;
+  const side=W.map(w=>ks.length<=w);
+  const sp=W.map((w,b)=>side[b]?spansN(ks.map(k=>weight(s,k)),w):null);
+  const st=sp.map(a=>a&&starts(a));
+  const [sc,ss]=R({gt:P3(b=>side[b]?'1fr 1fr':'10px 1fr'),dp:P3(b=>tight[b]?'none':'grid')});
+  const stub=`<div${sc} style="${ss}grid-column:1/-1;grid-row:2;height:10px"><div style="border-right:${LINE}"></div><div></div></div>`;
+  const cells=ks.map((k,i)=>{
+    const cw=P3(b=>side[b]?sp[b][i]:W[b]);
+    const [gc,gs]=R({gc:P3(b=>side[b]?`${st[b][i]}/${st[b][i]+sp[b][i]}`:'1/-1'),gr:P3(b=>String(side[b]?3:3+i)),
+      dp:P3(b=>tight[b]?'none':'grid'),ml:P3(b=>side[b]?'0':'10px'),bl:P3(b=>side[b]?'0':LINE),pl:P3(b=>side[b]?'0':'8px'),pt:P3(b=>side[b]||!i?'0':'8px'),bg:P3(b=>side[b]?'none':tick('l',i))});
+    const [dc,ds]=R({dp:P3(b=>side[b]?'grid':'none')});
+    const drop=s.ghost.has(k)?`1.5px dashed ${K.red}`:LINE;
+    const conn=`<div${dc} style="${ds}grid-column:1/-1;grid-template-columns:1fr 1fr;height:12px"><div style="border-top:${i>0?LINE:'0'};border-right:${drop}"></div><div style="border-top:${i<ks.length-1?LINE:'0'}"></div></div>`;
+    return `<div${gc} style="${gs}grid-template-columns:subgrid;align-self:start;align-content:start">${conn}<div style="grid-column:1/-1;${SUB}">${offBlock(s,k,P,cw)}</div></div>`;
+  }).join('');
+  return top+note+stub+cells;
+}
+// Siblings in a lane W[b] columns wide: side by side when each gets the sibling minimum, otherwise stacked.
+// Stacked siblings hang off a rail on the side that faces the spine, with a tick to each card.
+const laneSide=(list,W)=>W.map((w,b)=>list.length*CFG.sib[b]<=w);
+const tick=(edge,i)=>`linear-gradient(${K.line},${K.line}) no-repeat ${edge==='l'?'0':'100%'} ${i?30:22}px / 8px 1.5px`;
+function laneBlock(s,list,P,W,edge,before,after){
+  const side=laneSide(list,W);
+  const sp=W.map((w,b)=>side[b]?spansN(list.map(k=>weight(s,k)),w):null);
+  const st=sp.map(a=>a&&starts(a));
+  const bd=edge==='l'?'bl':'br',pd=edge==='l'?'pl':'pr';
+  return list.map((k,i)=>{
+    const cw=P3(b=>side[b]?sp[b][i]:W[b]);
+    const [gc,gs]=R({gc:P3(b=>side[b]?`${st[b][i]}/${st[b][i]+sp[b][i]}`:'1/-1'),gr:P3(b=>String(side[b]?1:1+i)),pt:P3(b=>side[b]||!i?'0':'8px'),
+      [bd]:P3(b=>side[b]?'0':LINE),[pd]:P3(b=>side[b]?'0':'8px'),bg:P3(b=>side[b]?'none':tick(edge,i))});
+    // side by side, each sibling gets its own drop off the parent's bar
+    const [dc,ds]=R({dp:P3(b=>side[b]?'grid':'none')});
+    const [lc,ls]=R({bt:P3(b=>i>0||before[b]?LINE:'0')}),[rc,rs]=R({bt:P3(b=>i<list.length-1||after[b]?LINE:'0')});
+    const conn=`<div${dc} style="${ds}grid-column:1/-1;grid-template-columns:1fr 1fr;height:12px"><div${lc} style="${ls}border-right:${isDead(s,k)&&s.ghost.has(k)?`1.5px dashed ${K.red}`:LINE}"></div><div${rc} style="${rs}"></div></div>`;
+    return `<div${gc} style="${gs}${SUB}align-self:start;align-content:start">${conn}<div style="grid-column:1/-1;${SUB}">${offBlock(s,k,P,cw)}</div></div>`;
+  }).join('');
+}
+function chip(s,k){
+  const d=isDead(s,k),n=desc(s,k).length;
+  return `<span style="display:inline-block;border:1px ${d?'dashed':'solid'} ${K.line};border-radius:4px;padding:0 5px;background:${d?K.dead:K.white};color:${d?K.mut:K.ink};white-space:nowrap">${k}${d?' ✕':''}${n?` · ${n} below`:''}</span>`;
+}
+function tree(s,P){
+  // the active chain: root down to the deepest visible node on the focus's branch
+  const chain=[s.root];
+  for(;;){const a=vkids(s,chain[chain.length-1]).find(k=>P.has(k));if(!a)break;chain.push(a)}
+  const k=chain.length-1;
+  const lv=chain.slice(0,k).map((n,i)=>{const ks=vkids(s,n),ai=ks.indexOf(chain[i+1]);
+    // the spine always sits at the left: every living sibling goes in the right lane, in its original order
+    return {lk:[],rk:ks.filter((x,j)=>j!==ai&&!isDead(s,x)),dk:ks.filter((x,j)=>j!==ai&&isDead(s,x))}});
+  // how far down the chain a level's lanes reach: a lane's siblings stack, each as deep as its visible subtree
+  const deep=id=>1+Math.max(0,...vkids(s,id).map(deep));
+  const reach=i=>i+Math.max(...[lv[i].lk,lv[i].rk,lv[i].dk].map(l=>l.reduce((a,x)=>a+deep(x),0)));
+  // the chain splits into segments: one ends at the deepest node with a lane beside it, and below that the spine takes the whole width again
+  const segs=[];
+  for(let a=0;;){let e=-1;
+    for(let i=a;i<k&&(e<0||i<e);i++)if(lv[i].lk.length+lv[i].rk.length+lv[i].dk.length)e=Math.max(e,reach(i));
+    if(e<0||e>=k){segs.push([a,k]);break}
+    segs.push([a,e]);a=e}
+  // where the spine's line sits, as a fraction of the whole width
+  const mid=G=>P3(b=>(G[b].x-1+G[b].S/2)/12);
+  // a stub that carries the line from one segment's spine to the next one's: down, across, down
+  const jog=(p,n)=>{
+    const lo=P3(b=>Math.min(p[b],n[b])),hi=P3(b=>Math.max(p[b],n[b]));
+    const [gc,gs]=R({gt:P3(b=>`minmax(0,${r3(lo[b])}fr) minmax(0,${r3(hi[b]-lo[b])}fr) minmax(0,${r3(1-hi[b])}fr)`)});
+    const c=(r,t)=>{const [cl,st]=R({br:P3(b=>r(b)?TEAL:'0'),bt:P3(b=>t(b)?TEAL:'0')});return `<div${cl} style="${st}"></div>`};
+    const no=()=>false;
+    return `<div${gc} style="${gs}grid-column:1/-1;grid-row:2;display:grid;grid-template-rows:6px 6px;height:12px">`
+      +c(b=>p[b]<=n[b],no)+c(b=>p[b]>n[b],no)+c(no,no)
+      +c(b=>p[b]>=n[b],no)+c(b=>p[b]<n[b],b=>p[b]!==n[b])+c(no,no)+`</div>`;
+  };
+  let prev=null;
+  const seg=(a,e)=>{
+    // cut: the chain goes on below this segment, so its spine cells stretch to carry the line down past the lanes
+    const cut=e<k;
+    const G=P3(b=>{
+      const act=Math.min(12,CFG.act[b]),mn=CFG.sib[b];
+      const g=lv.map((l,i)=>i<a||i>=e?{L:0,R:0,D:0,lane:false}:{L:l.lk.length?mn:0,R:l.rk.length?mn:0,D:l.dk.length?1:0,lane:true});
+      let used=act+g.reduce((a,x)=>a+x.L+x.R+x.D,0);
+      // not enough columns: the shallowest levels give up their lanes first, so the levels near the focus keep theirs
+      for(let i=0;i<g.length&&used>12;i++){const x=g[i],n=x.L+x.R+x.D;if(n){x.lane=false;x.L=x.R=x.D=0;used-=n}}
+      // spare columns widen the most crowded lane, up to one spine width per sibling; the rest go to the spine
+      let slack=12-used;
+      while(slack>0){let best=null,bv=-1;
+        g.forEach((x,i)=>{if(!x.lane)return;[['L',lv[i].lk.length],['R',lv[i].rk.length]].forEach(([sd,c])=>{if(!c||x[sd]>=c*act)return;const v=c/x[sd];if(v>bv){bv=v;best=[x,sd]}})});
+        if(!best)break;best[0][best[1]]++;slack--}
+      const S=act+slack,x=1+g.reduce((a,v)=>a+v.L,0);
+      const blk=[];let lb=0,rb=0;
+      for(let i=e;i>=a;i--){if(i<e){lb+=g[i].L;rb+=g[i].R+g[i].D}blk[i]={st:x-lb,w:S+lb+rb}}
+      return {g,S,x,blk};
+    });
+    const top=i=>`<div style="grid-column:1/-1;grid-row:1;padding:0 3px">${card(s,chain[i],P)}</div>`;
+    const level=i=>{
+      if(i===e)return cut
+        // the last node beside the lanes: its line runs on down to the next segment
+        ?top(i)+`<div style="grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:1fr 1fr"><div style="border-right:${TEAL}"></div><div></div></div>`
+        :offBlock(s,chain[k],P,G.map(z=>z.S));
+      const l=lv[i],nb=i+1;
+      const loc=(b,col)=>col-G[b].blk[i].st+1;
+      const spine=P3(b=>`${loc(b,G[b].x)}/${loc(b,G[b].x)+G[b].S}`);
+      const [cc,cs]=R({gc:spine});
+      // the card takes its whole block: nothing else sits in row 1, so it spans the spine plus every lane below it.
+      // A segment below the first starts under a card drawn in the segment above, so it has only the stub.
+      const head=i===a&&prev?'':top(i);
+      const stub=i===a&&prev?jog(prev,mid(G)):`<div${cc} style="${cs}grid-row:2;display:grid;grid-template-columns:1fr 1fr;height:12px"><div style="border-right:${TEAL}"></div><div></div></div>`;
+      // cells in order: left lane, active child, right lane, dead lane
+      const geo=P3(b=>{const z=G[b],g=z.g[i],a=loc(b,z.blk[nb].st);
+        return [{st:1,w:g.L},{st:a,w:z.blk[nb].w},{st:a+z.blk[nb].w,w:g.R},{st:a+z.blk[nb].w+g.R,w:g.D}]});
+      const vis=P3(b=>geo[b].map(c=>c.w>0));
+      const first=P3(b=>vis[b].indexOf(true)),last=P3(b=>vis[b].lastIndexOf(true));
+      const cell=(j,html,f,drop,own,fill)=>{
+        const [c1,s1]=R({gc:P3(b=>vis[b][j]?`${geo[b][j].st}/${geo[b][j].st+geo[b][j].w}`:'1/2'),dp:P3(b=>vis[b][j]?'grid':'none')});
+        const [c2,s2]=R({gt:f.map(fr),dp:P3(b=>own&&own[b]?'none':'grid')});
+        const [c3,s3]=R({bt:P3(b=>j>first[b]?LINE:'0')}),[c4,s4]=R({bt:P3(b=>j<last[b]?LINE:'0')});
+        return `<div${c1} style="${s1}grid-row:3;grid-template-columns:subgrid;${fill?'grid-template-rows:auto auto 1fr':'align-self:start;align-content:start'}"><div${c2} style="${s2}grid-column:1/-1;height:12px"><div${c3} style="${s3}border-right:${drop}"></div><div${c4} style="${s4}"></div></div>${html}</div>`;
+      };
+      const wrap=h=>`<div style="grid-column:1/-1;${SUB}">${h}</div>`;
+      // in a cut segment the active child's block fills its cell, and its last row takes the spare height
+      const fillWrap=h=>`<div style="grid-column:1/-1;grid-row:3;${SUB}grid-template-rows:${nb===e?'auto 1fr':'auto auto 1fr'}">${h}</div>`;
+      // a lane's drop lands on its rail when its siblings are stacked, otherwise on its centre
+      const laneF=(list,W,edge)=>laneSide(list,W).map(sd=>sd?.5:edge==='l'?.001:.999);
+      const LW=j=>P3(b=>Math.max(1,j==='L'?G[b].g[i].L:G[b].g[i].R));
+      let out=head+stub;
+      if(l.lk.length)out+=cell(0,wrap(laneBlock(s,l.lk,P,LW('L'),'r',P3(b=>0>first[b]),P3(b=>0<last[b]))),laneF(l.lk,LW('L'),'r'),LINE,laneSide(l.lk,LW('L')));
+      // the strip: shown only in bands where this level gave up its lanes
+      const sib=[...l.lk,...l.rk,...l.dk];
+      let strip='';
+      if(sib.length){const sl=P3(b=>{const a=G[b].x-G[b].blk[nb].st+1;return `${a}/${a+G[b].S}`});
+        const [c5,s5]=R({gc:sl,dp:P3(b=>G[b].g[i].lane?'none':'flex')});
+        strip=`<div${c5} style="${s5}flex-wrap:wrap;gap:4px;align-items:center;margin:0 3px 8px;padding:4px 6px;border:1px dashed ${K.line};border-radius:6px;background:#f6f7f8;font-size:11px;color:${K.mut};${FONT}">Also here: ${sib.map(x=>chip(s,x)).join('')}</div>`}
+      const f=P3(b=>(G[b].x+G[b].S/2-G[b].blk[nb].st)/G[b].blk[nb].w);
+      out+=cell(1,strip+(cut?fillWrap:wrap)(level(nb)),f,TEAL,undefined,cut);
+      if(l.rk.length)out+=cell(2,wrap(laneBlock(s,l.rk,P,LW('R'),'l',P3(b=>2>first[b]),P3(b=>2<last[b]))),laneF(l.rk,LW('R'),'l'),LINE,laneSide(l.rk,LW('R')));
+      if(l.dk.length)out+=cell(3,wrap(laneBlock(s,l.dk,P,[1,1,1],'l',P3(b=>3>first[b]),P3(b=>3<last[b]))),laneF(l.dk,[1,1,1],'l'),LINE,laneSide(l.dk,[1,1,1]));
+      return out;
+    };
+    const html=level(a);
+    prev=mid(G);
+    return html;
+  };
+  if(segs.length===1)return `<div class="cg-g12" style="${G12}">${seg(0,k)}</div>`;
+  return `<div class="cg-g12" style="${G12}">${segs.map(([a,e])=>`<div style="grid-column:1/-1;${SUB}">${seg(a,e)}</div>`).join('')}</div>`;
+}
+function stageCard(s,id,P){
+  const f=s.focus===id;
+  const ring=f?`box-shadow:0 0 0 3px ${K.teal};`:'';
+  const head=`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-weight:600">`;
+  const body=s.secs[id]?s.secs[id].map(c=>secBox(s,id+'.'+c.id,c,P)).join(''):bars(Math.max(4,s.h[id]||4),2);
+  return `<div style="box-sizing:border-box;border:3px solid ${K.amb};border-radius:6px;background:${K.white};padding:8px 10px;color:${K.ink};${FONT}font-size:13px;${ring}">${head}<span>${id}</span>${badges(s,id,P)}</div>${body}</div>`;
+}
+function render(s){
+  const P=pathSet(s);
+  const path=[...P].reverse();
+  const head=s.focus
+    ?`<div style="font-size:12px;color:${K.mut};margin:0 0 12px">Focus <b style="color:${K.teal}">${s.focus}</b> · branch ${path.join(' → ')}</div>`
+    :`<div style="font-size:12px;color:${K.red};background:${K.redbg};border-radius:4px;padding:6px 10px;margin:0 0 12px">No focus${s.prev?` (it was on ${s.prev})`:''}. A prompt will be refused until the focus is moved.</div>`;
+  const treeHtml=`<div style="overflow-x:auto;padding-bottom:6px">${tree(s,P)}</div>`;
+  const stg=s.stg.filter(x=>!s.ghost.has(x)&&s.st[x]!=='x');
+  const stage=stg.length?`<div style="margin-top:22px;border-top:2px solid ${K.amb};padding-top:10px"><div style="font-size:12px;font-weight:600;color:${K.amb};margin-bottom:8px">On stage</div><div style="${G12}gap:12px">${stg.map(id=>`<div style="grid-column:span ${12/stg.length}">${stageCard(s,id,P)}</div>`).join('')}</div></div>`:'';
+  return `<style>${CSS}</style>\n<div style="background:${K.white};color:${K.ink};border-radius:8px;padding:14px;${FONT}">${head}${treeHtml}${stage}</div>`;
+}
+
+// ---------------- operations (stand-in for the hook script) ----------------
+const $=q=>document.querySelector(q);
+const msg=(t,err)=>{const m=$('#msg');m.textContent=t;m.className='msg'+(err?' err':'')};
+function ancestorOfFocus(s,id){if(!s.focus)return false;for(let x=up(s,s.focus);x;x=up(s,x))if(x===id)return true;return false}
+function loseFocus(s,why){if(!s.focus)return;s.prev=s.focus;s.focus=null;msg(`Focus lost: ${why}. A prompt is refused until you move the focus.`,true)}
+const OPS={
+  focus(s,id){
+    if(s.ghost.has(id)||s.st[id]==='x')return msg(`Refused: ${id} is deleted.`,true);
+    if(hidden(s,id)&&!s.stg.includes(id))return msg(`Refused: ${id} is hidden. Only a staged node can be focused while hidden.`,true);
+    if(s.focus!==id){s.prev=s.focus;s.focus=id}
+    if(s.stay&&s.stay!==id)s.stay=null;
+    msg(`Focus on ${id}.`);
+  },
+  stage(s,id){
+    if(s.stg.includes(id)){s.stg=s.stg.filter(x=>x!==id);return msg(`${id} taken off stage.`)}
+    if(isSec(id))return msg('Refused: sections cannot be staged, only whole nodes.',true);
+    if(s.stg.length>=3)return msg('Refused: at most 3 on stage.',true);
+    s.stg.push(id);msg(`${id} on stage.`);
+  },
+  dead(s,id){
+    if(s.st[id]==='d'){delete s.st[id];return msg(`${id} is alive again.`)}
+    s.st[id]='d';
+    if(s.focus===id||(ancestorOfFocus(s,id)&&!s.stg.includes(s.focus)))loseFocus(s,`${id} is a dead end`);else msg(`${id} marked dead.`);
+  },
+  fold(s,id){
+    if(s.st[id]==='c'){delete s.st[id];return msg(`${id} unfolded.`)}
+    s.st[id]='c';
+    if(s.stay===id){loseFocus(s,`${id} is stayed and was folded`);return}
+    if(ancestorOfFocus(s,id)&&!s.stg.includes(s.focus))loseFocus(s,`${id} was folded above it`);else msg(`${id} folded.`);
+  },
+  stay(s,id){
+    if(s.stay===id){s.stay=null;return msg(`${id} released.`)}
+    if(hidden(s,id)&&!s.stg.includes(id))return msg(`Refused: ${id} is hidden.`,true);
+    s.stay=id;if(s.focus!==id){s.prev=s.focus;s.focus=id}msg(`Staying on ${id}: every prompt revises it.`);
+  },
+  delete(s,id){
+    if(isSec(id)){s.st[id]='x';allSecIds(s).filter(x=>x.startsWith(id+'.')).forEach(x=>s.st[x]='x');
+      if(s.focus&&(s.focus===id||s.focus.startsWith(id+'.')))loseFocus(s,`${id} was deleted`);else msg(`${id} deleted.`);return}
+    if(id===s.root)return msg('Refused: the root cannot be deleted.',true);
+    const ks=kids(s,id).filter(k=>!s.ghost.has(k));
+    if(ks.length>1)return msg(`Refused: ${id} is a branch point (${ks.length} replies below it).`,true);
+    const p=s.par[id];ks.forEach(k=>{s.par[k]=p;s.order.splice(s.order.indexOf(k),1);s.order.splice(s.order.indexOf(id),0,k)});
+    s.ghost.add(id);s.stg=s.stg.filter(x=>x!==id);
+    if(s.focus===id)loseFocus(s,`${id} was deleted`);else msg(`${id} deleted; ${ks.join(', ')||'nothing'} moved up to ${p}.`);
+  },
+  taller(s,id){s.h[id]=(s.h[id]||(isSec(id)?1:2))+3;msg(`${id} revised: longer.`)},
+  shorter(s,id){s.h[id]=Math.max(1,(s.h[id]||(isSec(id)?1:2))-3);msg(`${id} revised: shorter.`)},
+};
+
+// ---------------- pseudo preview ----------------
+const pv=$('#pv');
+let html='';
+function preview(){
+  const dark=document.querySelector('input[name=bgc]:checked').value==='dark';
+  const grid=$('#grid').checked;
+  const gridCss='.grid .cg-g12{background-image:repeating-linear-gradient(to right,rgba(11,93,99,.07) 0 calc(100%/12 - 1px),rgba(11,93,99,.45) calc(100%/12 - 1px) calc(100%/12));box-shadow:inset 1px 0 rgba(11,93,99,.45)}';
+  pv.srcdoc=`<!doctype html><meta charset="utf-8"><style>html,body{margin:0}body{padding:16px 26px;background:${dark?'#1e1e1e':'#ffffff'}}${gridCss}</style><body class="${grid?'grid':''}">${html}<script>{const t=()=>parent.postMessage({cgH:document.body.offsetHeight},'*');new ResizeObserver(t).observe(document.body);t()}<\/script>`;
+}
+let pvH=600;
+const setH=h=>{if(h){pvH=Math.max(150,h);fit()}};
+window.addEventListener('message',e=>{if(e.source===pv.contentWindow&&e.data&&e.data.cgH)setH(e.data.cgH)});
+pv.addEventListener('load',()=>{try{setH(pv.contentDocument.body.offsetHeight)}catch{}});
+// The frame is always laid out at the chosen width, so media queries see that width; it is then scaled down to fit the panel.
+function fit(){
+  const w=+$('#vw').value,stage=$('#stage'),cs=getComputedStyle(stage);
+  const avail=stage.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  const k=Math.min(1,avail/w);
+  pv.style.width=w+'px';pv.style.height=pvH+'px';pv.style.transform=`scale(${k})`;
+  $('#pvbox').style.width=(w*k)+'px';$('#pvbox').style.height=(pvH*k)+'px';
+  $('#zoom').textContent=k<1?`shown at ${Math.round(k*100)}%`:'shown at 100%';
+}
+new ResizeObserver(()=>fit()).observe($('#stage'));
+function setWidth(){
+  const w=+$('#vw').value;
+  fit();
+  $('#vwo').textContent=w+'px';
+  const b=w<BPS[0]?0:w<BPS[1]?1:2;
+  $('#bpn').textContent=['600–899','900–1199','1200+'][b]+` · active nodes ${CFG.act[b]} of 12 columns or more`;
+}
+
+// ---------------- page wiring ----------------
+function draw(){
+  html=render(st);
+  $('#src').textContent=html;
+  preview();
+  setWidth();
+}
+function fillTargets(){
+  const cur=$('#tgt').value;
+  const ids=[...st.order,...allSecIds(st)];
+  $('#tgt').innerHTML=ids.map(id=>`<option value="${esc(id)}">${esc(id)}</option>`).join('');
+  $('#tgt').value=ids.includes(cur)?cur:(st.focus||ids[0]);
+}
+function pick(id){
+  const sc=ALL.find(x=>x.id===id)||ALL[0];
+  st=load(sc);$('#scnNote').textContent=sc.title;msg('');fillTargets();draw();
+  try{localStorage.setItem('cgp4-scn',sc.id)}catch{}
+  if(location.hash.slice(1)!==sc.id)history.replaceState(null,'','#'+sc.id);
+}
+function readCfg(){
+  CFG.act=['#a0','#a1','#a2'].map(q=>Math.min(11,Math.max(1,Math.round(+$(q).value)||1)));
+  CFG.sib=['#s0','#s1','#s2'].map(q=>Math.min(6,Math.max(1,Math.round(+$(q).value)||1)));
+  draw();
+}
+$('#scn').innerHTML=GROUPS.map(([g,list])=>`<optgroup label="${esc(g)}">${list.map(x=>`<option value="${x.id}">${x.id} · ${esc(x.title)}</option>`).join('')}</optgroup>`).join('');
+$('#scn').addEventListener('change',e=>pick(e.target.value));
+document.querySelector('.ctl').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-op]');if(!b)return;
+  const op=b.dataset.op;
+  if(op==='reset'){pick(st.sc.id);return}
+  OPS[op](st,$('#tgt').value);fillTargets();draw();
+});
+['#a0','#a1','#a2','#s0','#s1','#s2'].forEach(q=>$(q).addEventListener('input',readCfg));
+$('#vw').addEventListener('input',setWidth);
+$('#grid').addEventListener('change',preview);
+$('#copy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(html);msg('Copied the static markup.')}catch{msg('Copy failed: open "Static markup" below and copy it from there.',true)}
+});
+document.querySelectorAll('input[name=bgc]').forEach(r=>r.addEventListener('change',preview));
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(ALL.some(x=>x.id===h)){$('#scn').value=h;pick(h)}});
+let start=location.hash.slice(1);
+if(!ALL.some(x=>x.id===start)){try{start=localStorage.getItem('cgp4-scn')}catch{start=null}}
+if(!ALL.some(x=>x.id===start))start='7c';
+$('#scn').value=start;pick(start);
+window.__cgp={ALL,load,render,CFG};
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+/*
+🤖
+This file was created with AI
+
+Harness: Claude Code
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp
+Supervising engineer: blacksheep-bot
+
+Humans: add your notes here
+*/
+
+/* The "Night Strut" theme, "Miami Night" palette. brand.ts holds the same
+   values for the hero and the generated images: change both together.
+   docs/design/theme.md explains the choices. The site is dark only
+   (appearance: "force-dark" in config.ts), so these go on :root and .dark. */
+
+:root,
+.dark {
+  --cw-night: #0e0b1a;
+  --cw-night-alt: #120e21;
+  --cw-pavement: #1b1628;
+  --cw-pavement-edge: #2a2238;
+  --cw-border: #4a3f5e;
+  --cw-pink: #ff5c8a;
+  --cw-mint: #2ee6c5;
+  --cw-lavender: #c7a6ff;
+  --cw-blush: #ffe9f1;
+  --cw-mist: #d2c7dc;
+  --cw-dusk: #a499b5;
+
+  --cw-font-display: "Righteous", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  /* VitePress tokens */
+  --vp-c-bg: var(--cw-night);
+  --vp-c-bg-alt: var(--cw-night-alt);
+  --vp-c-bg-elv: var(--cw-pavement);
+  --vp-c-bg-soft: var(--cw-pavement);
+  --vp-c-gutter: #07060d;
+  --vp-c-divider: var(--cw-pavement-edge);
+  --vp-c-border: var(--cw-border);
+
+  --vp-c-text-1: var(--cw-blush);
+  --vp-c-text-2: var(--cw-mist);
+  --vp-c-text-3: var(--cw-dusk);
+
+  --vp-c-brand-1: var(--cw-pink);
+  --vp-c-brand-2: #ff7ea3;
+  --vp-c-brand-3: #e0406f;
+  --vp-c-brand-soft: rgba(255, 92, 138, 0.16);
+
+  --vp-c-tip-1: var(--cw-mint);
+  --vp-c-tip-soft: rgba(46, 230, 197, 0.12);
+  --vp-c-note-1: var(--cw-lavender);
+  --vp-c-note-soft: rgba(199, 166, 255, 0.12);
+
+  --vp-button-brand-bg: var(--cw-mint);
+  --vp-button-brand-text: var(--cw-night);
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-hover-bg: #5cf0d6;
+  --vp-button-brand-hover-text: var(--cw-night);
+  --vp-button-brand-hover-border: transparent;
+  --vp-button-brand-active-bg: #22c9ac;
+  --vp-button-brand-active-text: var(--cw-night);
+  --vp-button-alt-bg: transparent;
+  --vp-button-alt-border: var(--cw-border);
+  --vp-button-alt-text: var(--cw-blush);
+  --vp-button-alt-hover-bg: var(--cw-pavement);
+  --vp-button-alt-hover-text: var(--cw-blush);
+
+  --vp-code-bg: var(--cw-pavement);
+  --vp-code-color: var(--cw-lavender);
+  --vp-code-block-bg: var(--cw-night-alt);
+
+  --vp-home-hero-name-color: var(--cw-blush);
+}
+
+/* Display type: Righteous for the wordmark and the top two heading levels. */
+.VPNavBarTitle .title,
+.vp-doc h1,
+.vp-doc h2,
+.VPFeature .title {
+  font-family: var(--cw-font-display);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.VPNavBarTitle .title {
+  font-size: 20px;
+}
+
+.vp-doc h2 {
+  border-top-color: var(--cw-pavement-edge);
+}
+
+/* The lit tile: the current page in the sidebar glows like a lit step. */
+.VPSidebarItem.is-active > .item > .indicator {
+  top: 50%;
+  bottom: auto;
+  left: -14px;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background-color: var(--cw-mint);
+  box-shadow: 0 0 10px var(--cw-mint);
+  transform: translateY(-50%);
+}
+
+.VPSidebarItem.is-active > .item .text {
+  color: var(--cw-blush);
+}
+
+/* Feature cards are unlit tiles that light up on hover. */
+.VPFeature {
+  background-color: var(--cw-pavement);
+  border-color: var(--cw-pavement-edge);
+  transition:
+    box-shadow 0.25s,
+    border-color 0.25s;
+}
+
+.VPFeature:hover {
+  border-color: var(--cw-mint);
+  box-shadow: 0 0 24px rgba(46, 230, 197, 0.25);
+}
+
+.VPFeature .icon {
+  background-color: var(--cw-night);
+}
+
+/* Prompts and addresses in tables read as code, so keep them on one line. */
+.vp-doc td code {
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .VPFeature {
+    transition: none;
+  }
+}

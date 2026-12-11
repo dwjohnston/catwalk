@@ -1,0 +1,85 @@
+# 🤖
+# This file was created with AI, from the github-actions-docs-and-changesets skill template,
+# without npm publishing, OIDC, release candidates or /preview.
+#
+# Harness: Claude Code
+# Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ
+# Supervising engineer: blacksheep-bot
+#
+# Humans: add your notes here
+
+name: Release
+
+# catwalk is not published to npm. Users install the plugin from git, so a release is:
+# - Changesets keeps a "🚀 Release Version x.y.z" PR open. Its `version` script bumps
+#   package.json, writes CHANGELOG.md, and copies the version into .claude-plugin/plugin.json.
+# - Merging that PR tags vx.y.z, creates a GitHub Release from the changelog, and deploys the docs.
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.release.outputs.published }}
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Only used when changesets are pending, which is when the release PR is opened or updated.
+      - name: Work out the next version
+        id: next
+        run: echo "version=$(bun scripts/next-version.ts)" >> "$GITHUB_OUTPUT"
+
+      # With no `publish` input, this only opens or updates the release PR.
+      - name: Create or update the release PR
+        id: changesets
+        uses: changesets/action@v1
+        with:
+          version: bun run version
+          title: "🚀 Release Version ${{ steps.next.outputs.version }}"
+          commit: Release Version ${{ steps.next.outputs.version }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Does nothing unless this push merged the release PR: see scripts/release.ts.
+      - name: Tag and create the GitHub Release
+        id: release
+        if: steps.changesets.outputs.hasChangesets == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bun run release --github-output "$GITHUB_OUTPUT"
+
+  # Tags pushed with GITHUB_TOKEN don't trigger other workflows, so the docs
+  # deploy is called directly once a release is published.
+  docs:
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/docs.yml
