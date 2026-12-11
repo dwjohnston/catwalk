@@ -28,12 +28,11 @@ const noFocus = (g: Graph) =>
   `there's no focus${g.prev ? ` (it was on ${g.prev})` : ""}. Move it with @n4, or say where the reply goes: @n4 …`;
 
 export function route(g: Graph, p: Extract<Parsed, { kind: "prompt" }>): Route {
-  const prefixed = p.ref !== undefined || p.up > 0;
+  const prefixed = p.ref !== undefined;
 
   if (g.stay) {
     if (prefixed && !p.text) {
       const r = setFocus(g, p.ref ?? "");
-      if (p.up) return { kind: "refused", msg: `you're staying on ${g.stay}. :unstay first.` };
       return r.ok ? { kind: "moved", msg: r.msg } : { kind: "refused", msg: r.msg };
     }
     if (prefixed) return { kind: "refused", msg: `you're staying on ${g.stay}: every prompt revises it. Type the prompt without a prefix, or :unstay first.` };
@@ -49,13 +48,6 @@ export function route(g: Graph, p: Extract<Parsed, { kind: "prompt" }>): Route {
   } else {
     at = g.focus;
     if (!at && !(p.op === "new" && !root(g))) return { kind: "refused", msg: noFocus(g) };
-  }
-
-  // ^ counts from the focus's node, even when the focus is a section
-  for (let i = 0; i < p.up; i++) {
-    const n = g.nodes[nodeOf(at!)]!;
-    if (!n.parent) return { kind: "refused", msg: `${n.id} is the first reply: there is nothing above it.` };
-    at = n.parent;
   }
 
   if (!p.text) {

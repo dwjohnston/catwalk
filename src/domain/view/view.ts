@@ -120,7 +120,6 @@ export const HELP = [
   "| `@n4 …` | Reply under `n4`. |",
   "| `@n4= …` | Revise `n4` in place. |",
   "| `@n4.2= …` | Revise section `n4.2` in place. |",
-  "| `^ …`, `^^ …` | Reply under the focus's parent, grandparent. |",
   "| `@n4` | Move the focus to `n4`, with no reply. |",
   "| `:dead <set>` | Mark nodes as dead ends. |",
   "| `:alive <set>` | Bring dead nodes back. |",

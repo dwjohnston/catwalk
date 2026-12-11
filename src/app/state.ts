@@ -39,6 +39,8 @@ export type State = {
   conversation: string;
   /** catwalk mode's instructions to the agent, from `.catwalk/prompt.md`. Not kept in state.json. */
   prompt?: string;
+  /** Extra instructions for the current conversation, from `conversations/<name>/prompt.md`. Not kept in state.json. */
+  conversationPrompt?: string;
 };
 
 export type Session = {
@@ -92,15 +94,25 @@ export const writeBuiltInPrompt = (d: Deps, root: string) => d.fs.write(promptPa
 
 export const promptPath = (root: string) => join(catwalkDir(root), "prompt.md");
 
+export const conversationPromptPath = (root: string, name: string) => join(catwalkDir(root), "conversations", name, "prompt.md");
+
 export async function readState(d: Deps, root: string): Promise<State> {
   const s = await readJson<Partial<State>>(d, join(catwalkDir(root), "state.json"), {});
+  const conversation = s.conversation || DEFAULT_CONVERSATION;
   const prompt = (await d.fs.read(promptPath(root)))?.trim();
-  return { on: s.on === true, conversation: s.conversation || DEFAULT_CONVERSATION, ...(s.commit ? { commit: s.commit } : {}), ...(prompt ? { prompt } : {}) };
+  const conversationPrompt = (await d.fs.read(conversationPromptPath(root, conversation)))?.trim();
+  return {
+    on: s.on === true,
+    conversation,
+    ...(s.commit ? { commit: s.commit } : {}),
+    ...(prompt ? { prompt } : {}),
+    ...(conversationPrompt ? { conversationPrompt } : {}),
+  };
 }
 
 export async function writeState(d: Deps, root: string, s: State): Promise<void> {
   await ensureDir(d, root);
-  const { prompt: _fromItsOwnFile, ...kept } = s;
+  const { prompt: _fromItsOwnFile, conversationPrompt: _fromTheConversationsFile, ...kept } = s;
   await writeJson(d, join(catwalkDir(root), "state.json"), kept);
 }
 

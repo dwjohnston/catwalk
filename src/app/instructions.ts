@@ -48,7 +48,8 @@ This is enforced: if a file you edited this turn is still uncommitted when you s
 };
 
 export function instructions(s: State, cliCommand: string): string {
-  const parts = [s.on ? (s.prompt ?? CATWALK_ON) : "", s.commit ? COMMIT[s.commit] : ""].filter(Boolean);
+  const conv = s.on && s.conversationPrompt ? `## This conversation: "${s.conversation}"\n\n${s.conversationPrompt}` : "";
+  const parts = [s.on ? (s.prompt ?? CATWALK_ON) : "", conv, s.commit ? COMMIT[s.commit] : ""].filter(Boolean);
   if (!parts.length) return "";
   return [
     "# catwalk",

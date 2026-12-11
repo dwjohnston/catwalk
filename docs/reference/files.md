@@ -11,22 +11,21 @@ Humans: add your notes here
 
 # Files on disk
 
-::: info Sample documentation
-Written from the spec in [issue #5](https://github.com/dwjohnston/catwalk/issues/5) and the implementation in progress. The layout may change before the first release.
-:::
+Catwalk keeps its internal state and conversations in a `.catwalk/` folder at the root of your project. The folder has its own `.gitignore`, so none of it is committed. Remember to copy your final artifact out when done.
 
-catwalk keeps everything in a `.catwalk/` folder at the root of your project. The folder has its own `.gitignore`, so none of it is committed.
+🙋‍♂️ I don't know if we _want_ to git ignore things.
 
 ```text
 .catwalk/
   .gitignore                  ignores everything in .catwalk/
   state.json                  whether catwalk mode is on, the commit setting, the current conversation
-  prompt.md                   catwalk mode's instructions to the agent, yours to edit (/catwalk prompt)
+  prompt.md                   catwalk mode's instructions to the agent, in every conversation, yours to edit
   sessions/
     <session-id>.json         per agent session: what it was told, the files it edited this turn
   conversations/
     <name>/
       conversation.md         the view: open this in a markdown preview
+      prompt.md               this conversation's own instructions to the agent, yours to edit
       draft.md                the one file the agent writes
       graph.json              the graph
       nodes/
@@ -36,18 +35,18 @@ catwalk keeps everything in a `.catwalk/` folder at the root of your project. Th
 
 ## The files you read
 
-**`conversation.md`** is the view. It has:
+### conversation.md
 
-- the prompt prefixes and commands, in a table folded away at the top;
-- the graph, drawn as one block of HTML, with the branch to the focus lit. Each card is titled with the first line of its prompt, with the whole prompt in a **Full prompt** fold when that cuts it. The card holds the whole reply, sections and all. A long reply fades out under **Show the whole reply**, and the ⤢ button opens the whole card full screen. Only a folded node or section hides its text;
-- **On stage**: up to three staged replies in full, side by side.
-
-Each reply appears once: nothing is repeated below the graph.
+Your conversation is rendered as HTML in a markdown file.
 
 It needs a markdown preview that renders HTML. VS Code's built-in preview does.
 
-## The files catwalk writes
+The intended user experience is that you view the conversation.md in a preview editor, while typing into the CLI.
 
-Only catwalk writes `graph.json`, `conversation.md`, `nodes/` and `events.jsonl`. The agent is stopped from editing anything in `.catwalk/` except `draft.md`. Don't edit them by hand either: use [commands](/reference/navigation-commands), and catwalk keeps them in step.
+### `.catwalk/prompt.md`
 
-`events.jsonl` records every operation, so you can see how a conversation got to where it is.
+Yours to edit. When catwalk is on the agent receives these instructions.
+
+### `.catwalk/conversations/<name>/prompt.md`
+
+Yours to edit. Contains additional instructions specific to this conversation.

@@ -1,24 +1,14 @@
 ---
 layout: home
 nightStrut:
-  eyebrow: A conversation graph for Claude Code and Copilot CLI
-  tagline: Branch, revise and fold long design conversations without losing the thread. Every step lights the way.
+  eyebrow: conversation graph
+  tagline: A revise-in-place conversation editor for Claude Code and Copilot CLI
   actions:
     - text: Get started
       link: /guide/getting-started
     - text: What is catwalk?
-      link: /guide/what-is-catwalk
+      link: /guide/motivation
       theme: alt
-features:
-  - icon: <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="2" fill="#2a2238"/><rect x="18" y="3" width="11" height="11" rx="2" fill="#2a2238"/><rect x="3" y="18" width="11" height="11" rx="2" fill="#ff5c8a"/><rect x="18" y="18" width="11" height="11" rx="2" fill="#2a2238"/></svg>
-    title: Branch from any reply
-    details: Each prompt and its reply is a node. Start a prompt with <code>@n4</code> to reply under an earlier node, and the old branch stays where it was.
-  - icon: <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="2" fill="#2a2238"/><rect x="18" y="3" width="11" height="11" rx="2" fill="#2ee6c5"/><rect x="3" y="18" width="11" height="11" rx="2" fill="#2a2238"/><rect x="18" y="18" width="11" height="11" rx="2" fill="#2a2238"/></svg>
-    title: Revise in place
-    details: Start with <code>=</code> to rewrite the reply you're on, or <code>@n4.2=</code> to rewrite one section of it. No more "here's the updated version" further down the chat.
-  - icon: <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="2" fill="#c7a6ff"/><rect x="18" y="3" width="11" height="11" rx="2" fill="#2a2238"/><rect x="3" y="18" width="11" height="11" rx="2" fill="#2a2238"/><rect x="18" y="18" width="11" height="11" rx="2" fill="#ffe9f1"/></svg>
-    title: Tidy up with no model turn
-    details: <code>:dead</code>, <code>:fold</code>, <code>:squash</code>, <code>:stage</code> and the other commands run in a hook, so they're instant and cost nothing.
 ---
 
 <!--
@@ -32,18 +22,26 @@ Supervising engineer: blacksheep-bot
 Humans: add your notes here
 -->
 
-::: info Sample documentation
-These docs were written from the spec in [issue #5](https://github.com/dwjohnston/catwalk/issues/5), ahead of the implementation. Commands and file names may change before the first release.
-:::
+## Ask, revise, branch
 
-## Three prompts in
+<div class="cw-demo" role="img" aria-label="The first reply, n1, drawn as a card in the conversation graph; then rewritten in place as rev 2; then two branches, n2 and n3, under it">
+  <img src="/screenshots/first-reply.png" alt="" />
+  <img src="/screenshots/revise-in-place.png" alt="" />
+  <img src="/screenshots/branch.png" alt="" />
+</div>
 
-```text
-How should we cache the API responses?        → n1, under the root
-Compare Redis with an in-process LRU          → n2, under n1
-@n1 What about plain HTTP caching instead?    → n3, a second branch under n1
-@n2.2= Add numbers for 10k requests a second  → rewrites section 2 of n2
-:dead n3                                      → n3 becomes a dead end
-```
-
-Your replies collect in `conversation.md`, drawn as a graph in your editor's markdown preview. The chat only gets one line a turn. [See how it works](/guide/what-is-catwalk).
+<style>
+.cw-demo { display: grid; margin: 16px 0; border-radius: 12px; overflow: hidden; }
+.cw-demo img { grid-area: 1 / 1; width: 100%; animation: cw-demo-frame 12s ease-in-out infinite; }
+.cw-demo img:nth-child(2) { animation-delay: -8s; }
+.cw-demo img:nth-child(3) { animation-delay: -4s; }
+@keyframes cw-demo-frame {
+  0%, 28% { opacity: 1; }
+  33%, 95% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cw-demo img { animation: none; opacity: 0; }
+  .cw-demo img:last-child { opacity: 1; }
+}
+</style>

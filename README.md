@@ -49,11 +49,11 @@ Both run the same hooks and the same `/catwalk` command. Copilot support has bee
 /catwalk new design-review       start another conversation; /catwalk switch main to go back
 ```
 
-Then open `.catwalk/conversations/main/conversation.md` in a markdown preview. Steer with prefixes (`@n4 …`, `@n4.2= …`, `^ …`) and commands (`:dead n3`, `:stage n2 n5`, `:fold n1..n4`).
+Then open `.catwalk/conversations/main/conversation.md` in a markdown preview. Steer with prefixes (`@n4 …`, `@n4.2= …`) and commands (`:dead n3`, `:stage n2 n5`, `:fold n1..n4`).
 
 ## Docs
 
-[dwjohnston.github.io/catwalk](https://dwjohnston.github.io/catwalk/): the [guide](docs/index.md) and the [command reference](docs/reference.md).
+[dwjohnston.github.io/catwalk](https://dwjohnston.github.io/catwalk/): the [guide](docs/index.md) and the [reference](docs/reference/catwalk-command.md).
 
 ## Developing
 
