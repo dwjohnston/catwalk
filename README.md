@@ -11,6 +11,8 @@ Humans: add your notes here
 
 # catwalk
 
+[Documentation](https://dwjohnston.github.io/catwalk/)
+
 ![catwalk: a cat struts across a floor of tiles, lighting each one it steps on](docs/public/night-strut.svg)
 
 catwalk is a plugin for Claude Code and GitHub Copilot CLI. In **catwalk mode** the agent's replies go into a branching conversation graph that you read in your markdown preview and steer with short prompt prefixes. It also enforces **commit rules**: never commit, or always commit before ending a turn.
@@ -50,10 +52,6 @@ Both run the same hooks and the same `/catwalk` command. Copilot support has bee
 ```
 
 Then open `.catwalk/conversations/main/conversation.md` in a markdown preview. Steer with prefixes (`@n4 …`, `@n4.2= …`) and commands (`:dead n3`, `:stage n2 n5`, `:fold n1..n4`).
-
-## Docs
-
-[dwjohnston.github.io/catwalk](https://dwjohnston.github.io/catwalk/): the [guide](docs/index.md) and the [reference](docs/reference/catwalk-command.md).
 
 ## Developing
 
