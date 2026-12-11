@@ -1,0 +1,56 @@
+# 🤖
+# This file was created with AI
+#
+# Harness: Claude Code
+# Supervising engineer: David Johnston
+#
+# Humans: add your notes here
+
+name: Screenshots
+
+# Fails when the committed layout screenshots are out of date, so a PR that changes
+# the layout must commit new ones, and its Files tab shows GitHub's image diff.
+on:
+  pull_request:
+    paths:
+      - src/domain/layout/**
+      - src/domain/view/**
+      - scripts/snapshot-viewer/**
+      - scripts/screenshots.ts
+      - .catwalk/snapshots/**
+      - .catwalk/catwalk.config.ts
+      - screenshots/layout/**
+      - .github/workflows/screenshots.yml
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    # The same pinned image `bun run screenshots:docker` uses, so fonts and Chromium
+    # match and the PNGs come out byte for byte the same. Keep its tag in step with
+    # the playwright version in package.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
+    steps:
+      # The image lacks unzip, which setup-bun needs, and git, which checkout and
+      # the check below need.
+      - run: apt-get update && apt-get install -y --no-install-recommends unzip git
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      # Already in the image; this is a no-op unless the versions drift.
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run screenshots
+      - name: Check the screenshots are committed
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git add -N screenshots/layout
+          if ! git diff --exit-code --stat -- screenshots/layout; then
+            echo "::error::The layout screenshots are out of date. Run 'bun run screenshots:docker' (or 'bun run screenshots') and commit screenshots/layout."
+            exit 1
+          fi

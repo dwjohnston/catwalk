@@ -16,7 +16,7 @@
 import { expect, test } from "bun:test";
 import { FakeClock } from "../services/Clock/FakeClock.ts";
 import { FakeFileSystem } from "../services/FileSystem/FakeFileSystem.ts";
-import { FakeGit } from "../services/Git/FakeGit.ts";
+import { FakeModules } from "../services/Modules/FakeModules.ts";
 import { runCatwalk } from "./commands.ts";
 import type { Deps } from "./deps.ts";
 import { type Host, type Input, type Output, handle } from "./hooks.ts";
@@ -27,8 +27,8 @@ const DRAFT = `${CONV}/draft.md`;
 
 function setup() {
   const fs = new FakeFileSystem();
-  const git = new FakeGit(ROOT);
-  const d: Deps = { fs, clock: new FakeClock(), git, config: { cwd: ROOT, cliCommand: "catwalk" } };
+  const modules = new FakeModules();
+  const d: Deps = { fs, clock: new FakeClock(), modules, config: { cwd: ROOT, cliCommand: "catwalk" } };
   const hook = (event: string, input: Input = {}, host: Host = "claude"): Promise<Output> =>
     handle(d, event, { session_id: "s1", cwd: ROOT, ...input }, host);
   const prompt = (text: string, host: Host = "claude") => hook("UserPromptSubmit", { prompt: text }, host);
@@ -37,7 +37,7 @@ function setup() {
   const stop = (input: Input = {}) => hook("Stop", input);
   const graph = async () => JSON.parse((await fs.read(`${CONV}/graph.json`))!) as { focus: string | null; nodes: Record<string, { parent: string | null; rev: number; chat?: string }> };
   const view = async () => (await fs.read(`${CONV}/conversation.md`))!;
-  return { d, fs, git, hook, prompt, writeDraft, reviseDraft, stop, graph, view };
+  return { d, fs, modules, hook, prompt, writeDraft, reviseDraft, stop, graph, view };
 }
 
 // Claude Code reasons are coloured; compare the plain text.
@@ -56,9 +56,11 @@ test("/catwalk typed in Claude Code runs in the hook, with no model turn", async
   const out = await t.prompt("/catwalk on");
   expect(out).toMatchObject({ decision: "block", suppressOriginalPrompt: true });
   expect(reason(out)).toContain("catwalk mode on");
-  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toContain("*");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toContain("\nsessions/\n");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toContain("\nstate.json\n");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toEndWith("\nconversations/\n");
   expect(reason(await t.prompt("/catwalk"))).toContain("catwalk mode  on");
-  expect(reason(await t.prompt("/catwalk set commit sometimes"))).toContain('no value "sometimes"');
+  expect(reason(await t.prompt("/catwalk set commit sometimes"))).toContain('no mode "commit"');
   expect(reason(await t.prompt("/catwalk frobnicate"))).toContain("unknown command");
 });
 
@@ -130,39 +132,28 @@ test("catwalk's own files are write-protected, except the draft", async () => {
   expect(await t.hook("PreToolUse", { tool_name: "Bash", tool_input: { command: "rm -rf .catwalk/x" } })).toMatchObject({ hookSpecificOutput: { permissionDecision: "deny" } });
 });
 
-test("commit never denies history-writing git commands", async () => {
+test("a .gitignore left by an earlier version is replaced, one the user wrote is kept", async () => {
   const t = setup();
-  await t.prompt("/catwalk set commit never");
-  const bash = (command: string) => t.hook("PreToolUse", { tool_name: "Bash", tool_input: { command } });
-  expect(await bash("git -C x commit -m hi")).toMatchObject({ hookSpecificOutput: { permissionDecision: "deny" } });
-  expect(await bash("git push origin main")).toBeDefined();
-  expect(await bash("git status && git diff")).toBeUndefined();
-});
-
-test("commit always refuses one stop while a file edited this turn is uncommitted", async () => {
-  const t = setup();
-  await t.prompt("/catwalk set commit always");
-  await t.prompt("change a file");
-  await t.hook("PostToolUse", { tool_name: "Edit", tool_input: { file_path: `${ROOT}/src/a.ts` } });
-  t.git.dirty.add("src/a.ts");
-  expect(reason(await t.stop())).toContain("src/a.ts");
-  expect(await t.stop({ stop_hook_active: true })).toBeUndefined();
-  await t.prompt("again");
-  await t.hook("PostToolUse", { tool_name: "Edit", tool_input: { file_path: `${ROOT}/src/a.ts` } });
-  t.git.dirty.clear();
-  expect(await t.stop()).toBeUndefined();
+  await t.fs.write(`${ROOT}/.catwalk/.gitignore`, "# catwalk's state: per person, never committed.\n*\n");
+  await t.prompt("/catwalk on");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toEndWith("\nconversations/\n");
+  await t.fs.write(`${ROOT}/.catwalk/.gitignore`, "mine\n");
+  await t.prompt("/catwalk off");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toBe("mine\n");
 });
 
 test("Copilot: its own output shape, and the Claude registration stands aside", async () => {
   const t = setup();
-  await runCatwalk(t.d, ["set", "commit", "never"], ROOT);
+  await runCatwalk(t.d, ["off"], ROOT);
+  const rm = "rm .catwalk/state.json";
   // the payload as Copilot CLI sends it to a hook registered as PreToolUse
-  const deny = await t.hook("PreToolUse", { timestamp: "2026-12-08T22:42:32.424Z", tool_name: "Bash", tool_input: { command: "git commit -m x" } }, "copilot");
+  const deny = await t.hook("PreToolUse", { timestamp: "2026-12-08T22:42:32.424Z", tool_name: "Bash", tool_input: { command: rm } }, "copilot");
   expect(deny).toMatchObject({ permissionDecision: "deny" });
-  expect(await t.hook("PreToolUse", { tool_name: "bash", toolArgs: JSON.stringify({ command: "git commit -m x" }) }, "copilot")).toMatchObject({ permissionDecision: "deny" });
-  expect(await t.hook("PreToolUse", { timestamp: 1, tool_name: "Bash", tool_input: { command: "git commit" } }, "claude")).toBeUndefined();
+  expect(await t.hook("PreToolUse", { tool_name: "bash", toolArgs: JSON.stringify({ command: rm }) }, "copilot")).toMatchObject({ permissionDecision: "deny" });
+  expect(await t.hook("PreToolUse", { timestamp: 1, tool_name: "Bash", tool_input: { command: rm } }, "claude")).toBeUndefined();
   // a settings change made mid-turn arrives with the next tool call
-  expect(await t.hook("PostToolUse", { tool_name: "Bash" }, "copilot")).toMatchObject({ additionalContext: expect.stringContaining("commit = never") });
+  await runCatwalk(t.d, ["on"], ROOT);
+  expect(await t.hook("PostToolUse", { tool_name: "Bash" }, "copilot")).toMatchObject({ additionalContext: expect.stringContaining("catwalk mode is on") });
 });
 
 test("Copilot: /catwalk runs in the prompt hook, with no model turn and no node", async () => {
@@ -171,17 +162,16 @@ test("Copilot: /catwalk runs in the prompt hook, with no model turn and no node"
   expect(on).toMatchObject({ decision: "block" });
   expect(on).not.toHaveProperty("suppressOriginalPrompt");
   expect(reason(on)).toContain("catwalk mode on");
-  expect(reason(await t.prompt("/catwalk set commit never", "copilot"))).toContain("never");
+  expect(reason(await t.prompt("/catwalk set commit never", "copilot"))).toContain('no mode "commit"');
   expect(Object.keys((await t.graph()).nodes)).toEqual([]);
 });
 
 test("Copilot: a settings change arrives with the next prompt, and a prompt gets its draft", async () => {
   const t = setup();
-  await runCatwalk(t.d, ["on"], ROOT);
   await t.hook("SessionStart", {}, "copilot");
-  await runCatwalk(t.d, ["set", "commit", "never"], ROOT);
+  await runCatwalk(t.d, ["on"], ROOT);
   const out = String((await t.prompt("hello", "copilot") as { additionalContext?: string })?.additionalContext ?? "");
-  expect(out).toContain("commit = never");
+  expect(out).toContain("catwalk mode is on");
   expect(out).toContain(DRAFT);
   // Edit as Copilot sends it: `path`, not `file_path`
   const edit = await t.hook("PreToolUse", { tool_name: "Edit", tool_input: { path: `${ROOT}/.catwalk/state.json`, old_str: "a", new_str: "b" } }, "copilot");
@@ -210,14 +200,10 @@ test("Copilot: the last reply is read from its events.jsonl transcript", async (
 test("Copilot: the Stop hook's reason, passed back in as a prompt, continues the turn", async () => {
   const t = setup();
   await runCatwalk(t.d, ["on"], ROOT);
-  await runCatwalk(t.d, ["set", "commit", "always"], ROOT);
   await t.prompt("hello", "copilot");
-  await t.hook("PostToolUse", { tool_name: "Edit", tool_input: { path: `${ROOT}/src/a.ts` } }, "copilot");
-  t.git.dirty.add("src/a.ts");
-  // answered only in the chat, with an uncommitted edit: sent back for both
+  // answered only in the chat: sent back to write the draft
   const sentBack = reason(await t.hook("Stop", { last_assistant_message: "4" }, "copilot"));
   expect(sentBack).toContain(DRAFT);
-  expect(sentBack).toContain("src/a.ts");
   // Copilot runs the prompt hook on the reason: no new node, the draft is kept
   expect(await t.prompt(sentBack, "copilot")).toBeUndefined();
   await t.writeDraft("2 + 2 = 4.\n");
@@ -253,7 +239,7 @@ test("the view: commands folded away at the top, each reply in full in its card"
   await t.stop();
   const v = await t.view();
   expect(v.indexOf("<details><summary>Prompt prefixes and commands")).toBeLessThan(v.indexOf("<style>"));
-  for (const cmd of [":dead", ":alive", ":delete", ":splice", ":squash", ":extract", ":fold", ":unfold", ":stage", ":stay", ":unstay", ":end", ":active", ":map"]) expect(v).toContain(`\`${cmd}`);
+  for (const cmd of [":dead", ":alive", ":delete", ":splice", ":squash", ":extract", ":fold", ":unfold", ":stage", ":stay", ":unstay", ":end", ":active", ":map", ":snapshot", ":preserve"]) expect(v).toContain(`\`${cmd}`);
   // every section's whole text is in the card, and nothing is repeated below the graph:
   expect(v).toContain("<p>A second paragraph.</p>");
   expect(v.split("Second answer.").length).toBe(3);
@@ -328,4 +314,72 @@ test("SessionStart gives the agent the conversation from the first reply to the 
   expect(out).toContain("Use Redis.");
   expect(out).toContain("And for queues?");
   expect(out).toContain("Use SQS.");
+});
+
+test(":snapshot copies the conversation as it is now, named by the time, into .catwalk/snapshots", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("first");
+  await t.writeDraft("# One\n\nhello");
+  await t.stop();
+  const out = await t.prompt(":snapshot");
+  const at = `${ROOT}/.catwalk/snapshots/main-2026-12-08-0000`;
+  expect(reason(out)).toContain("saved to .catwalk/snapshots/main-2026-12-08-0000");
+  expect(await t.fs.read(`${at}/graph.json`)).toBe((await t.fs.read(`${CONV}/graph.json`))!);
+  expect(await t.fs.read(`${at}/conversation.md`)).toBe(await t.view());
+  expect(await t.fs.read(`${at}/nodes/n1.md`)).toContain("hello");
+  expect(await t.fs.read(`${at}/draft.md`)).toBeUndefined();
+  expect(reason(await t.prompt(":snapshot"))).toContain("already exists");
+});
+
+test(":snapshot takes a name and a location, and the location defaults to catwalk.config.ts", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("first");
+  await t.writeDraft("hello");
+  await t.stop();
+  expect(reason(await t.prompt(":snapshot caching docs/talks"))).toContain("saved to docs/talks/caching");
+  expect(await t.fs.read(`${ROOT}/docs/talks/caching/nodes/n1.md`)).toContain("hello");
+  t.modules.modules.set(`${ROOT}/.catwalk/catwalk.config.ts`, { default: { snapshotDir: "decisions" } });
+  expect(reason(await t.prompt(":snapshot caching"))).toContain("saved to decisions/caching");
+  expect(reason(await t.prompt(":snapshot ../escape"))).toContain("refused");
+  expect(reason(await t.prompt(":snapshot a b c"))).toContain("usage");
+});
+
+test(":preserve keeps the conversation under its own name, and saving again updates the same copy", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("first");
+  await t.writeDraft("# One\n\nhello");
+  await t.stop();
+  await t.prompt("second");
+  await t.writeDraft("# Two\n\nthere");
+  await t.stop();
+  const at = `${ROOT}/.catwalk/preserved/main`;
+  expect(reason(await t.prompt(":preserve"))).toContain("preserved in .catwalk/preserved/main");
+  expect(await t.fs.read(`${at}/graph.json`)).toBe((await t.fs.read(`${CONV}/graph.json`))!);
+  expect(await t.fs.read(`${at}/nodes/n2.md`)).toContain("there");
+  expect(await t.fs.read(`${at}/draft.md`)).toBeUndefined();
+
+  await t.prompt(":delete n2");
+  const out = reason(await t.prompt(":preserve"));
+  expect(out).toContain("(updated)");
+  expect(out).not.toContain("refused");
+  expect(await t.fs.read(`${at}/graph.json`)).toBe((await t.fs.read(`${CONV}/graph.json`))!);
+  expect(await t.fs.read(`${at}/nodes/n1.md`)).toContain("hello");
+  expect(await t.fs.read(`${at}/nodes/n2.md`)).toBeUndefined();
+});
+
+test(":preserve takes a name and a location, and the location defaults to preserveDir", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.prompt("first");
+  await t.writeDraft("hello");
+  await t.stop();
+  expect(reason(await t.prompt(":preserve caching docs/talks"))).toContain("preserved in docs/talks/caching");
+  t.modules.modules.set(`${ROOT}/.catwalk/catwalk.config.ts`, { default: { snapshotDir: "debug", preserveDir: "kept" } });
+  expect(reason(await t.prompt(":preserve"))).toContain("preserved in kept/main");
+  expect(reason(await t.prompt(":snapshot x"))).toContain("saved to debug/x");
+  expect(reason(await t.prompt(":preserve ../escape"))).toContain("refused");
+  expect(reason(await t.prompt(":preserve a b c"))).toContain("usage");
 });

@@ -12,11 +12,13 @@
  *
  */
 
-// catwalk's state: one directory per project, `.catwalk/`, which ignores itself in git.
+// catwalk's state: one directory per project, `.catwalk/`, committed like any other
+// except `sessions/`, `state.json` and `conversations/`. A conversation worth keeping is
+// committed through `:preserve`, into `preserved/`.
 //
 //   .catwalk/
-//     .gitignore                 `*`
-//     state.json                 { on, commit, conversation }
+//     .gitignore                 `sessions/`, `state.json`, `conversations/`: written once, the user's to edit
+//     state.json                 { on, modes, conversation }
 //     prompt.md                  catwalk mode's instructions to the agent: written with the built-in ones, the user's to edit
 //     sessions/<id>.json         per session: what was injected, files edited this turn
 //     conversations/<name>/
@@ -25,6 +27,8 @@
 //       conversation.md          the view
 //       nodes/<id>.md            each reply, for the agent to re-read
 //       events.jsonl             every operation, appended
+//     snapshots/<name>/          `:snapshot` copies, for debugging the layout
+//     preserved/<name>/          `:preserve` copies, kept on purpose
 import { dirname, join, resolve } from "node:path";
 import type { Deps } from "./deps.ts";
 import { CATWALK_ON } from "./instructions.ts";
@@ -32,10 +36,10 @@ import { CATWALK_ON } from "./instructions.ts";
 export const DIR = ".catwalk";
 export const DEFAULT_CONVERSATION = "main";
 
-export type CommitAxis = "never" | "always";
 export type State = {
   on: boolean;
-  commit?: CommitAxis;
+  /** The value chosen for each mode in `MODES` (instructions.ts). A mode left out is off. */
+  modes?: Record<string, string>;
   conversation: string;
   /** catwalk mode's instructions to the agent, from `.catwalk/prompt.md`. Not kept in state.json. */
   prompt?: string;
@@ -46,10 +50,6 @@ export type State = {
 export type Session = {
   /** Hash of the settings last injected into this session. */
   injected?: string;
-  /** Files written this turn (reset on each prompt). */
-  touched: string[];
-  /** The commit=always check already refused a stop this turn. */
-  commitNagged?: boolean;
   /**
    * The reason the Stop hook last gave for sending the agent back. Copilot CLI
    * passes it back in as the next prompt; that prompt continues the turn.
@@ -83,9 +83,22 @@ async function readJson<T>(d: Deps, path: string, fallback: T): Promise<T> {
 
 export const writeJson = (d: Deps, path: string, value: unknown) => d.fs.write(path, `${JSON.stringify(value, null, 2)}\n`);
 
+const GITIGNORE = [
+  "# Each agent session's own state, changed on every turn: not worth committing.",
+  "sessions/",
+  "# Which conversation is current, and whether catwalk mode is on: per person.",
+  "state.json",
+  "# Working conversations. Keep one with :preserve, which copies it to preserved/.",
+  "conversations/",
+  "",
+].join("\n");
+const OLD_GITIGNORE = "# catwalk's state: per person, never committed.\n*\n";
+
 export async function ensureDir(d: Deps, root: string): Promise<void> {
+  // Earlier versions ignored all of .catwalk/. Replace that file if it's still theirs.
   const gi = join(catwalkDir(root), ".gitignore");
-  if (!(await d.fs.exists(gi))) await d.fs.write(gi, "# catwalk's state: per person, never committed.\n*\n");
+  const now = await d.fs.read(gi);
+  if (now === undefined || now === OLD_GITIGNORE) await d.fs.write(gi, GITIGNORE);
   if (!(await d.fs.exists(promptPath(root)))) await writeBuiltInPrompt(d, root);
 }
 
@@ -104,7 +117,7 @@ export async function readState(d: Deps, root: string): Promise<State> {
   return {
     on: s.on === true,
     conversation,
-    ...(s.commit ? { commit: s.commit } : {}),
+    ...(s.modes && Object.keys(s.modes).length ? { modes: s.modes } : {}),
     ...(prompt ? { prompt } : {}),
     ...(conversationPrompt ? { conversationPrompt } : {}),
   };
@@ -119,8 +132,7 @@ export async function writeState(d: Deps, root: string, s: State): Promise<void>
 const sessionPath = (root: string, id: string) => join(catwalkDir(root), "sessions", `${id.replace(/[^\w.-]/g, "_")}.json`);
 
 export async function readSession(d: Deps, root: string, id: string): Promise<Session> {
-  const s = await readJson<Session>(d, sessionPath(root, id), { touched: [] });
-  s.touched ??= [];
+  const s = await readJson<Session>(d, sessionPath(root, id), {});
   return s;
 }
 

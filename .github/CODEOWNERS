@@ -1,16 +1,26 @@
 # 🤖
+
 # This file was created with AI
+
 #
+
 # Harness: Claude Code
+
 # Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ
+
 # Supervising engineer: blacksheep-bot
+
 #
+
 # Humans: add your notes here
 
 # HUMANS files are canonical and maintained by humans, so changes need a maintainer's review.
-/HUMANS.md                      @dwjohnston
-/project-md/human-safe-space/   @dwjohnston
-*.humans.*                      @dwjohnston
+
+/HUMANS.md @dwjohnston
+/project-md/human-safe-space/ @dwjohnston
+_.humans._ @dwjohnston
 
 # Changing who owns what needs a maintainer too.
-/.github/CODEOWNERS             @dwjohnston
+
+/.github/CODEOWNERS @dwjohnston
+/docs @dwjohnston
