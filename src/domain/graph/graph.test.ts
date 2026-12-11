@@ -84,6 +84,12 @@ test(":delete takes a range down one branch", () => {
   expect(remove(g, ["n2..n1"], "delete").ok).toBe(false);
 });
 
+test(":delete n2..n6 follows the graph, not the id order: n3 and n5, on another branch, stay", () => {
+  const g = build("n1-n2 n1-n3 n2-n4 n3-n5 n4-n6");
+  expect(remove(g, ["n2..n6"], "delete").ok).toBe(true);
+  expect(Object.keys(g.nodes)).toEqual(["n1", "n3", "n5"]);
+});
+
 test("deleting a section takes its sub-sections; it stays a ghost until the next operation", () => {
   const g = build("n1-n2", { n2: SECS });
   op(g, () => remove(g, ["n2.2"], "delete"));
