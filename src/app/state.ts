@@ -13,11 +13,11 @@
  */
 
 // catwalk's state: one directory per project, `.catwalk/`, committed like any other
-// except `sessions/` and `conversations/`. A conversation worth keeping is
+// except `sessions/`, `state.json` and `conversations/`. A conversation worth keeping is
 // committed through `:preserve`, into `preserved/`.
 //
 //   .catwalk/
-//     .gitignore                 `sessions/` and `conversations/`: written once, the user's to edit
+//     .gitignore                 `sessions/`, `state.json`, `conversations/`: written once, the user's to edit
 //     state.json                 { on, modes, conversation }
 //     prompt.md                  catwalk mode's instructions to the agent: written with the built-in ones, the user's to edit
 //     sessions/<id>.json         per session: what was injected, files edited this turn
@@ -86,6 +86,8 @@ export const writeJson = (d: Deps, path: string, value: unknown) => d.fs.write(p
 const GITIGNORE = [
   "# Each agent session's own state, changed on every turn: not worth committing.",
   "sessions/",
+  "# Which conversation is current, and whether catwalk mode is on: per person.",
+  "state.json",
   "# Working conversations. Keep one with :preserve, which copies it to preserved/.",
   "conversations/",
   "",

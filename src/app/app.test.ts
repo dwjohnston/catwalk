@@ -57,6 +57,7 @@ test("/catwalk typed in Claude Code runs in the hook, with no model turn", async
   expect(out).toMatchObject({ decision: "block", suppressOriginalPrompt: true });
   expect(reason(out)).toContain("catwalk mode on");
   expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toContain("\nsessions/\n");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toContain("\nstate.json\n");
   expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toEndWith("\nconversations/\n");
   expect(reason(await t.prompt("/catwalk"))).toContain("catwalk mode  on");
   expect(reason(await t.prompt("/catwalk set commit sometimes"))).toContain('no mode "commit"');
