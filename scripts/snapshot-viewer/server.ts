@@ -127,6 +127,7 @@ function viewer(names: string[], current: string | undefined, shots: Shot[], sho
 <nav class="bar">
   <div class="group"><span>Snapshot</span><select id="snap">${options}</select></div>
   <div class="group" id="shots"><span>Screenshot</span>${shotButtons}${none}</div>
+  <button id="copy" title="Copy the frame's current size and scroll as a screenshots.json entry">Copy entry</button>
   <span class="info" id="info"></span>
 </nav>
 <div class="stage"><iframe id="frame" src="${src}" title="snapshot"></iframe></div>
@@ -162,6 +163,14 @@ function viewer(names: string[], current: string | undefined, shots: Shot[], sho
     showInfo();
   };
 
+  // The frame as it is now, scrolled by hand or not, as a line for screenshots.json.
+  const copy = document.getElementById("copy");
+  copy.onclick = async () => {
+    const w = win();
+    const entry = '{ "width": ' + w.innerWidth + ', "height": ' + w.innerHeight + ', "scroll": ' + Math.round(w.scrollY) + " },";
+    await navigator.clipboard.writeText(entry).then(() => (copy.textContent = "Copied"), () => prompt("Copy this entry:", entry));
+    setTimeout(() => (copy.textContent = "Copy entry"), 1200);
+  };
   document.getElementById("snap").onchange = (e) => { const p = new URLSearchParams({ s: e.target.value }); location.search = p; };
   document.getElementById("shots").onclick = (e) => { const b = e.target.closest("button"); if (b) { shot = b; apply(); } };
   frame.addEventListener("load", () => { win().addEventListener("scroll", showInfo); win().addEventListener("resize", showInfo); apply(); });
