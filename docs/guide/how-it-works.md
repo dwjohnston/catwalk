@@ -19,22 +19,15 @@ The agent is given a prompt to edit the draft.md file. That draft is then determ
 The conversation file is regenerated from the node files + the graphs state json file.
 
 ```mermaid
-sequenceDiagram
-  actor You
-  participant Submit as UserPromptSubmit hook
-  participant Agent
-  participant Stop as Stop hook
-  participant Files as .catwalk/conversations/<name>/
-  You->>Submit: a prompt
-  alt a command (:fold n3) or a bare @n4
-    Submit->>Files: update graph.json, regenerate conversation.md
-    Submit-->>You: a status line, no model turn
-  else a prompt for the agent
-    Submit->>Files: add the node to graph.json, write draft.md with a header saying which node
-    Submit->>Agent: the prompt, plus the draft's path and the node
-    Agent->>Files: write the whole reply into draft.md
-    Agent-->>You: one line in the chat
-    Agent->>Stop: the turn ends
-    Stop->>Files: read draft.md into graph.json, write nodes/<id>.md, regenerate conversation.md
-  end
+flowchart TD
+  prompt["You send a prompt"] --> submit{"UserPromptSubmit hook:<br/>how does it start?"}
+  submit -- ":fold n3, @n4 alone" --> graph1["Update graph.json"]
+  graph1 --> view1["Regenerate conversation.md"]
+  view1 --> status["Status line back to you<br/>no model turn"]
+  submit -- "anything else" --> node["Add the node to graph.json"]
+  node --> draft["Write draft.md:<br/>a header naming the node"]
+  draft --> agent["Agent writes the reply<br/>into draft.md"]
+  agent --> stop["Stop hook reads draft.md<br/>into graph.json"]
+  stop --> files["Write nodes/&lt;id&gt;.md"]
+  files --> view2["Regenerate conversation.md"]
 ```
