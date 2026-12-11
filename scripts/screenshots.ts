@@ -12,11 +12,12 @@
  *
  */
 /**
- * Screenshots every snapshot in the snapshot viewer, at each viewport and scroll
- * depth, into screenshots/layout/<snapshot>/<w>x<h>-<depth>.png. The PNGs are
+ * Screenshots every snapshot in the snapshot viewer, at the sizes and scroll
+ * depths snapshot-viewer/screenshots.json lists for it (see snapshot-viewer/shots.ts),
+ * into screenshots/layout/<snapshot>/<shot>.png. The PNGs are
  * committed, so a PR that changes the layout shows GitHub's image diff for them.
  *
- *   bun run screenshots                 the fixtures in scripts/snapshot-viewer/fixtures
+ *   bun run screenshots                 the snapshot folder (snapshotDir, else .catwalk/snapshots)
  *   bun run screenshots --dir <dir>     another snapshot folder
  *   bun run screenshots --out <dir>     another output folder
  *
@@ -27,18 +28,18 @@ import { mkdir, readdir, rm } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { Command } from "commander";
 import { chromium } from "playwright";
-import { SHOTS_FILE, readShots, shotName } from "./snapshot-viewer/shots.ts";
-import { startViewer } from "./snapshot-viewer/server.ts";
+import { defaultDir, startViewer } from "./snapshot-viewer/server.ts";
+import { readShots, shotName } from "./snapshot-viewer/shots.ts";
 
 const ROOT = resolve(import.meta.dir, "..");
 
 const opts = new Command()
-  .option("--dir <dir>", "snapshot folder", "scripts/snapshot-viewer/fixtures")
+  .option("--dir <dir>", "snapshot folder (default: snapshotDir, else .catwalk/snapshots)")
   .option("--out <dir>", "output folder", "screenshots/layout")
   .parse()
-  .opts<{ dir: string; out: string }>();
+  .opts<{ dir?: string; out: string }>();
 
-const dir = resolve(ROOT, opts.dir);
+const dir = opts.dir ? resolve(ROOT, opts.dir) : await defaultDir();
 const out = resolve(ROOT, opts.out);
 
 const CALM = `*, *::before, *::after {
@@ -52,8 +53,7 @@ const written = new Set<string>();
 try {
   const names = (await (await fetch(new URL("/api/snapshots", viewer.url))).json()) as string[];
   for (const name of names) {
-    const shots = await readShots(dir, name);
-    if (!shots.length) console.warn(`${name}: no ${SHOTS_FILE}, so no screenshots`);
+    const shots = await readShots(name);
     for (const shot of shots) {
       const ctx = await browser.newContext({
         viewport: { width: shot.width, height: shot.height },

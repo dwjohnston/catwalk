@@ -1,0 +1,8 @@
+{
+  "needs-l-shape": [
+    { "width": 390, "height": 844, "scroll": 0 },
+    { "width": 1024, "height": 768, "scroll": 0 },
+    { "width": 1440, "height": 900, "scroll": 0 },
+    { "width": 1440, "height": 900, "scroll": 800 }
+  ]
+}

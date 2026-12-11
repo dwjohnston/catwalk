@@ -17,6 +17,8 @@ on:
       - src/domain/view/**
       - scripts/snapshot-viewer/**
       - scripts/screenshots.ts
+      - .catwalk/snapshots/**
+      - .catwalk/catwalk.config.ts
       - screenshots/layout/**
       - .github/workflows/screenshots.yml
 

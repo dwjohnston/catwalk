@@ -18,7 +18,7 @@
 //
 // GET /?s=<name>&shot=<w>x<h>-y<scroll>
 //                     the viewer: a bar to pick the snapshot and one of its
-//                     screenshots (from its screenshots.json), over an iframe
+//                     screenshots (from screenshots.json), over an iframe
 //                     of that size scrolled to that depth, showing /frame
 // GET /frame?s=<name> the snapshot's graph alone: what screenshots capture
 // GET /api/snapshots  the snapshot names, sorted, as JSON
@@ -29,7 +29,7 @@ import { join, resolve } from "node:path";
 import { type Graph, newGraph } from "../../src/domain/graph/graph.ts";
 import { esc, renderLayout } from "../../src/domain/layout/layout.ts";
 import { layoutState } from "../../src/domain/view/view.ts";
-import { type Shot, SHOTS_FILE, readShots, shotName } from "./shots.ts";
+import { type Shot, readShots, shotName } from "./shots.ts";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const MERMAID = join(ROOT, "node_modules/mermaid/dist/mermaid.min.js");
@@ -97,10 +97,11 @@ ${body}
 /** The bar and the sized iframe. Its state lives in the URL, so a view can be linked. */
 function viewer(names: string[], current: string | undefined, shots: Shot[], shotsError?: string): string {
   const options = names.map((n) => `<option value="${esc(n)}"${n === current ? " selected" : ""}>${esc(n)}</option>`).join("");
+  const label = (s: Shot) => `${s.fit ? "Fit window" : `${s.width}×${s.height}`} ↓${s.scroll}`;
   const shotButtons = shots
-    .map((s) => `<button data-shot="${shotName(s)}" data-w="${s.width}" data-h="${s.height}" data-y="${s.scroll}">${s.width}×${s.height} ↓${s.scroll}</button>`)
+    .map((s) => `<button data-shot="${shotName(s)}" data-w="${s.width}" data-h="${s.height}" data-y="${s.scroll}"${s.fit ? " data-fit" : ""}>${label(s)}</button>`)
     .join("");
-  const none = shotsError ? `<em class="err">${esc(shotsError)}</em>` : shots.length ? "" : `<em>no ${SHOTS_FILE}</em>`;
+  const none = shotsError ? `<em class="err">${esc(shotsError)}</em>` : "";
   const src = current ? `/frame?s=${encodeURIComponent(current)}` : "about:blank";
   return `<!DOCTYPE html>
 <html lang="en">
@@ -125,7 +126,7 @@ function viewer(names: string[], current: string | undefined, shots: Shot[], sho
 <body>
 <nav class="bar">
   <div class="group"><span>Snapshot</span><select id="snap">${options}</select></div>
-  <div class="group" id="shots"><span>Screenshot</span>${shotButtons}${none}<button data-shot="fit">Fit window</button></div>
+  <div class="group" id="shots"><span>Screenshot</span>${shotButtons}${none}</div>
   <span class="info" id="info"></span>
 </nav>
 <div class="stage"><iframe id="frame" src="${src}" title="snapshot"></iframe></div>
@@ -147,7 +148,8 @@ function viewer(names: string[], current: string | undefined, shots: Shot[], sho
     info.textContent = w.innerWidth + "×" + w.innerHeight + " · scrolled " + Math.round(w.scrollY) + " of " + max + "px";
   };
   const apply = async () => {
-    const fit = shot.dataset.shot === "fit";
+    if (!shot) return;
+    const fit = "fit" in shot.dataset;
     document.body.classList.toggle("fit", fit);
     frame.style.width = fit ? "" : shot.dataset.w + "px";
     frame.style.height = fit ? "" : shot.dataset.h + "px";
@@ -156,7 +158,7 @@ function viewer(names: string[], current: string | undefined, shots: Shot[], sho
     history.replaceState(null, "", "?" + q);
     await new Promise(requestAnimationFrame);
     await ready();
-    if (!fit) win().scrollTo(0, Number(shot.dataset.y));
+    win().scrollTo(0, Number(shot.dataset.y));
     showInfo();
   };
 
@@ -184,7 +186,7 @@ export async function startViewer(opts: { dir: string; port?: number }): Promise
         let error: string | undefined;
         if (current) {
           try {
-            shots = await readShots(dir, current);
+            shots = await readShots(current);
           } catch (e) {
             error = (e as Error).message;
           }
