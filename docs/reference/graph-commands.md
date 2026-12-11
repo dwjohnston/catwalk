@@ -75,6 +75,8 @@ By default no prefixing, and not being on `:stay` mode means that a prompt is in
 
 In `:stay` mode, a bare prompt means 'revise current focused mode'.
 
+Outside of stay mode, an addressed single node or section
+
 | Prefix   | Example                          | The reply goes                                                                                   |
 | -------- | -------------------------------- | ------------------------------------------------------------------------------------------------ |
 | none     | `add sugar, eggs, milk`          | Under the focus, as a new node. If the focus is a section, under its node.                       |
