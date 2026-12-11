@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLiJUc2spc56txWuXQs
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -16,7 +16,7 @@
 // but creating the node and the draft is the caller's job.
 import { parseAddress } from "../address/address.ts";
 import type { Parsed } from "../prompt/prompt.ts";
-import { type Graph, exists, hidden, nodeOf, root, setFocus } from "./graph.ts";
+import { type Graph, exists, hidden, nodeOf, root, setFocus, writingJob } from "./graph.ts";
 
 export type Route =
   | { kind: "moved"; msg: string } // the prompt only moved the focus
@@ -28,6 +28,18 @@ const noFocus = (g: Graph) =>
   `there's no focus${g.prev ? ` (it was on ${g.prev})` : ""}. Move it with @n4, or say where the reply goes: @n4 …`;
 
 export function route(g: Graph, p: Extract<Parsed, { kind: "prompt" }>): Route {
+  const r = where(g, p);
+  // A node a background job is still writing has no reply yet: nothing can hang from it or revise it.
+  const busy = r.kind === "new" ? r.parent : r.kind === "revise" ? nodeOf(r.target) : null;
+  const job = busy ? writingJob(g, busy) : undefined;
+  if (job) {
+    const what = r.kind === "new" ? "reply under it" : "revise it";
+    return { kind: "refused", msg: `${busy} is still being written in the background${job.status === "failed" ? ` (its job failed: :retry ${busy})` : ""}. ${what[0]!.toUpperCase()}${what.slice(1)} once it lands, or branch elsewhere with @n4 ….` };
+  }
+  return r;
+}
+
+function where(g: Graph, p: Extract<Parsed, { kind: "prompt" }>): Route {
   const prefixed = p.ref !== undefined || p.up > 0;
 
   if (g.stay) {

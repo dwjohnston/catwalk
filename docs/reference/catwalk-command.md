@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLiJUc2spc56txWuXQs
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -24,6 +24,8 @@ Type `/catwalk …` in Claude Code or GitHub Copilot CLI to run it with no model
 | `/catwalk off` | Turns catwalk mode off. |
 | `/catwalk set commit never` | Stops the agent from committing. |
 | `/catwalk set commit always` | Makes the agent commit before it ends a turn. |
+| `/catwalk set jobs on` | Experimental: writes each reply in a background worker. |
+| `/catwalk set jobs off` | Back to replies written in the session. The default. |
 | `/catwalk new <conversation>` | Starts a new conversation. |
 | `/catwalk switch <conversation>` | Switches to another conversation. |
 | `/catwalk prompt` | Says where catwalk mode's instructions to the agent are, for you to edit. |
@@ -41,6 +43,10 @@ The commit setting is enforced by hooks, so it holds even if the agent forgets.
 | --- | --- |
 | `never` | Can't run `git commit`, `push`, `merge`, `rebase`, `cherry-pick`, `revert`, `am` or `tag`. |
 | `always` | Can't end a turn while a file it edited that turn is uncommitted. It's sent back to commit, once a turn. |
+
+## `/catwalk set jobs` {#catwalk-set-jobs}
+
+Experimental, and off by default. With jobs on, each prompt for the agent is written by a background worker, and the prompt itself gets no model turn. See [background jobs](/guide/how-a-turn-works#jobs).
 
 ## `/catwalk new` and `/catwalk switch` {#catwalk-new-switch}
 

@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLiJUc2spc56txWuXQs
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -25,6 +25,7 @@ export const USAGE = `/catwalk                         help and info
 /catwalk set commit never        deny git commit, push, merge, rebase, cherry-pick, revert, am, tag
 /catwalk set commit always       don't end a turn while a file edited this turn is uncommitted
 /catwalk set commit off          neither
+/catwalk set jobs on|off         experimental: write each reply in a background worker
 /catwalk new <conversation>      start a new conversation
 /catwalk switch <conversation>   switch to another conversation
 /catwalk prompt                  where catwalk mode's instructions to the agent are: .catwalk/prompt.md
@@ -34,7 +35,7 @@ const NAME = /^[\w.-]{1,64}$/;
 
 async function info(d: Deps, root: string): Promise<string> {
   const s = await readState(d, root);
-  const lines = [`catwalk · ${root}`, `  catwalk mode  ${s.on ? "on" : "off"}`, `  commit        ${s.commit ?? "off"}`, `  prompt        ${relative(root, promptPath(root))}`];
+  const lines = [`catwalk · ${root}`, `  catwalk mode  ${s.on ? "on" : "off"}`, `  commit        ${s.commit ?? "off"}`, `  jobs          ${s.jobs ? "on" : "off"} (experimental)`, `  prompt        ${relative(root, promptPath(root))}`];
   if (s.on) lines.push(...(await conv.status(d, root)));
   return [...lines, "", USAGE, "", conv.HELP].join("\n");
 }
@@ -55,11 +56,11 @@ export async function runCatwalk(d: Deps, argv: string[], start: string): Promis
   }
 
   const s = await readState(d, root);
-  const view = async () => {
-    const c = await conv.openConv(d, root);
-    await conv.saveConv(d, root, c);
-    return `conversation "${c.g.name}": ${relative(root, c.p.view)} (open it in the markdown preview)`;
-  };
+  const view = () =>
+    conv.withConv(d, root, async (c) => {
+      await conv.saveConv(d, root, c);
+      return `conversation "${c.g.name}": ${relative(root, c.p.view)} (open it in the markdown preview)`;
+    });
 
   switch (cmd) {
     case "on":
@@ -71,7 +72,15 @@ export async function runCatwalk(d: Deps, argv: string[], start: string): Promis
       await writeState(d, root, { ...s, on: false });
       return done("catwalk mode off.");
     case "set": {
-      if (a !== "commit" || !b || more.length) return fail(`usage: /catwalk set commit never|always|off`);
+      if (a === "jobs" && b && !more.length) {
+        if (b !== "on" && b !== "off") return fail(`jobs has no value "${b}": use on or off`);
+        const next = { ...s };
+        if (b === "on") next.jobs = true;
+        else delete next.jobs;
+        await writeState(d, root, next);
+        return done(`jobs → ${b}${b === "on" ? ". Experimental: each prompt for the agent is written by a background worker, and the prompt itself gets no model turn. :jobs lists them." : ""}`);
+      }
+      if (a !== "commit" || !b || more.length) return fail(`usage: /catwalk set commit never|always|off, or /catwalk set jobs on|off`);
       if (b !== "never" && b !== "always" && b !== "off") return fail(`commit has no value "${b}": use never, always or off`);
       const next = { ...s };
       if (b === "off") delete next.commit;

@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLiJUc2spc56txWuXQs
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -16,12 +16,15 @@
 //
 //   .catwalk/
 //     .gitignore                 `*`
-//     state.json                 { on, commit, conversation }
+//     state.json                 { on, commit, conversation, jobs }
 //     prompt.md                  catwalk mode's instructions to the agent: written with the built-in ones, the user's to edit
 //     sessions/<id>.json         per session: what was injected, files edited this turn
 //     conversations/<name>/
 //       graph.json               the graph (written only by catwalk)
 //       draft.md                 the one file the agent writes
+//       drafts/<node>-<job>.md   with jobs on: each background job's own draft
+//       jobs/<job>.log           with jobs on: each worker's output
+//       graph.lock, locks/       short locks: hooks of several sessions run at once
 //       conversation.md          the view
 //       nodes/<id>.md            each reply, for the agent to re-read
 //       events.jsonl             every operation, appended
@@ -37,6 +40,8 @@ export type State = {
   on: boolean;
   commit?: CommitAxis;
   conversation: string;
+  /** Experimental: write every reply in a background worker (`/catwalk set jobs on`). */
+  jobs?: boolean;
   /** catwalk mode's instructions to the agent, from `.catwalk/prompt.md`. Not kept in state.json. */
   prompt?: string;
 };
@@ -95,7 +100,7 @@ export const promptPath = (root: string) => join(catwalkDir(root), "prompt.md");
 export async function readState(d: Deps, root: string): Promise<State> {
   const s = await readJson<Partial<State>>(d, join(catwalkDir(root), "state.json"), {});
   const prompt = (await d.fs.read(promptPath(root)))?.trim();
-  return { on: s.on === true, conversation: s.conversation || DEFAULT_CONVERSATION, ...(s.commit ? { commit: s.commit } : {}), ...(prompt ? { prompt } : {}) };
+  return { on: s.on === true, conversation: s.conversation || DEFAULT_CONVERSATION, ...(s.commit ? { commit: s.commit } : {}), ...(s.jobs ? { jobs: true } : {}), ...(prompt ? { prompt } : {}) };
 }
 
 export async function writeState(d: Deps, root: string, s: State): Promise<void> {

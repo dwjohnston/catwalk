@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLiJUc2spc56txWuXQs
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -17,6 +17,8 @@ import { expect, test } from "bun:test";
 import { FakeClock } from "../services/Clock/FakeClock.ts";
 import { FakeFileSystem } from "../services/FileSystem/FakeFileSystem.ts";
 import { FakeGit } from "../services/Git/FakeGit.ts";
+import { FakeRandom } from "../services/Random/FakeRandom.ts";
+import { FakeSpawner } from "../services/Spawner/FakeSpawner.ts";
 import { runCatwalk } from "./commands.ts";
 import type { Deps } from "./deps.ts";
 import { type Host, type Input, type Output, handle } from "./hooks.ts";
@@ -28,7 +30,7 @@ const DRAFT = `${CONV}/draft.md`;
 function setup() {
   const fs = new FakeFileSystem();
   const git = new FakeGit(ROOT);
-  const d: Deps = { fs, clock: new FakeClock(), git, config: { cwd: ROOT, cliCommand: "catwalk" } };
+  const d: Deps = { fs, clock: new FakeClock(), git, spawner: new FakeSpawner(), random: new FakeRandom(), config: { cwd: ROOT, cliCommand: "catwalk" } };
   const hook = (event: string, input: Input = {}, host: Host = "claude"): Promise<Output> =>
     handle(d, event, { session_id: "s1", cwd: ROOT, ...input }, host);
   const prompt = (text: string, host: Host = "claude") => hook("UserPromptSubmit", { prompt: text }, host);

@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLiJUc2spc56txWuXQs
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -32,6 +32,11 @@ export class FakeFileSystem implements FileSystem {
     const dir = path.endsWith("/") ? path : `${path}/`;
     for (const k of this.files.keys()) if (k.startsWith(dir)) return true;
     return false;
+  }
+  async createExclusive(path: string, text: string) {
+    if (this.files.has(path)) return false;
+    this.files.set(path, text);
+    return true;
   }
   async remove(path: string) {
     this.files.delete(path);

@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLiJUc2spc56txWuXQs
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -21,13 +21,14 @@
 //            back. Only the output shape differs. Checked against Copilot CLI 1.0.123.
 // Does nothing in a project until catwalk is turned on there, so it is safe to
 // install everywhere.
-import { resolve, sep } from "node:path";
+import { basename, resolve, sep } from "node:path";
 import { colourMessage } from "../domain/ansi.ts";
 import { commitAlwaysBlock, commitNeverDeny } from "./commit.ts";
 import { runCatwalk } from "./commands.ts";
 import * as conv from "./conversation.ts";
 import { type Deps, hash } from "./deps.ts";
 import { instructions } from "./instructions.ts";
+import * as J from "./jobs.ts";
 import { DIR, type State, catwalkDir, findRoot, readSession, readState, startDir, writeSession } from "./state.ts";
 import { lastAssistantText } from "./transcript.ts";
 
@@ -71,7 +72,7 @@ export type Result = { context?: string; deny?: string; block?: string };
 
 const CATWALK_CMD = /^\s*\/catwalk(?:\s+([\s\S]*))?$/;
 
-export async function decide(d: Deps, event: string, input: Input): Promise<Result> {
+export async function decide(d: Deps, event: string, input: Input, host: Host = "claude"): Promise<Result> {
   const cwd = String(field(input, "cwd") ?? "") || undefined;
   const start = startDir(d, cwd);
 
@@ -89,9 +90,17 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
   const session = await readSession(d, root, sid);
   const cli = d.config.cliCommand;
   const here = cwd ?? root;
+  // In a background worker (jobs): its hooks serve its one job, not the user's prompts.
+  const job = d.config.job;
 
   switch (event) {
     case "SessionStart": {
+      if (job) {
+        const text = await J.sessionContext(d, root, job, state);
+        session.injected = settingsKey(state);
+        await writeSession(d, root, sid, session);
+        return text ? { context: text } : {};
+      }
       const text = [instructions(state, cli), state.on ? await conv.sessionContext(d, root) : ""].filter(Boolean).join("\n\n");
       session.injected = settingsKey(state);
       await writeSession(d, root, sid, session);
@@ -100,6 +109,14 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
 
     case "UserPromptSubmit": {
       const prompt = String(field(input, "prompt") ?? "");
+      if (job) {
+        // The prompt is the brief: it isn't routed.
+        session.touched = [];
+        session.commitNagged = false;
+        await writeSession(d, root, sid, session);
+        const text = await J.brief(d, root, job);
+        return text ? { context: text } : {};
+      }
       // Copilot CLI passes a Stop hook's reason back in as a prompt. That isn't
       // the user: the turn goes on, with its node, draft and edited files.
       if (session.sentBack !== undefined) {
@@ -117,7 +134,7 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
       session.commitNagged = false;
       await writeSession(d, root, sid, session);
       if (state.on) {
-        const r = await conv.onPrompt(d, root, prompt);
+        const r = await conv.onPrompt(d, root, prompt, host);
         if (r.block) return { block: r.block };
         if (r.context) parts.push(r.context);
       }
@@ -127,7 +144,7 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
     case "PreToolUse": {
       const tool = String(field(input, "tool_name") ?? "");
       const ti = toolInput(input);
-      const draft = state.on ? conv.paths(root, state.conversation).draft : undefined;
+      const draft = job ? await J.draftPath(d, root, job) : state.on ? conv.paths(root, state.conversation).draft : undefined;
       if (WRITE_TOOLS.has(tool)) {
         const fp = filePathOf(ti);
         if (fp) {
@@ -144,7 +161,7 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
       if (SHELL_TOOLS.has(tool)) {
         const cmd = String(ti.command ?? "");
         const writes = /(>|\btee\b|\s-i\b|\brm\b|\bmv\b|\bcp\b|\btruncate\b)/.test(cmd);
-        if (cmd.includes(`${DIR}/`) && writes && !(draft && cmd.includes("draft.md") && !/\brm\b/.test(cmd))) {
+        if (cmd.includes(`${DIR}/`) && writes && !(draft && cmd.includes(basename(draft)) && !/\brm\b/.test(cmd))) {
           return { deny: `${DIR}/ is managed by catwalk. ${draft ? `Write your reply with your file-writing tool to ${draft}.` : "Use /catwalk."}` };
         }
         if (state.commit === "never") {
@@ -174,9 +191,9 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
     case "Stop": {
       const active = Boolean(field(input, "stop_hook_active"));
       const reasons: string[] = [];
-      if (state.on) {
+      if (state.on || job) {
         const said = String(field(input, "last_assistant_message") ?? "") || (await lastAssistantText(d.fs, field(input, "transcript_path")));
-        const r = await conv.onStop(d, root, said, active);
+        const r = job ? await J.onStop(d, root, job, said, active) : await conv.onStop(d, root, said, active);
         if (r.block) reasons.push(r.block);
       }
       if (state.commit === "always" && !session.commitNagged) {
@@ -229,5 +246,5 @@ export const wrongHost = (input: Input, host: Host) => host === "claude" && inpu
 export async function handle(d: Deps, event: string, input: Input, host: Host): Promise<Output> {
   if (wrongHost(input, host)) return undefined;
   const name = event || String(field(input, "hook_event_name") ?? "");
-  return format(name, await decide(d, name, input), host);
+  return format(name, await decide(d, name, input, host), host);
 }

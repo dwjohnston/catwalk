@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLiJUc2spc56txWuXQs
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -128,7 +128,7 @@ const LOOK: Record<Look, { border: string; bg: string; glow: string; tile: strin
   plain: { border: `1px solid ${C.line}`, bg: C.card, glow: "none", tile: C.strip, tileInk: C.ink, tileGlow: "none" },
 };
 
-const pill = (t: string, bg: string, fg: string, extra = "") => `<span style="display:inline-block;padding:0 6px;border-radius:999px;background:${bg};color:${fg};font-size:11px;font-weight:600;line-height:18px;white-space:nowrap;${extra}">${t}</span>`;
+export const pill = (t: string, bg: string, fg: string, extra = "") => `<span style="display:inline-block;padding:0 6px;border-radius:999px;background:${bg};color:${fg};font-size:11px;font-weight:600;line-height:18px;white-space:nowrap;${extra}">${t}</span>`;
 function badges(s: LayoutState, id: string) {
   let b = "";
   if (s.focus === id) b += pill("* focus", C.focus, C.onAccent);

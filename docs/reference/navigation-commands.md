@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLmRGU35j1sVpkvT78X
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLiJUc2spc56txWuXQs
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -35,6 +35,9 @@ Commands take [addresses](/guide/concepts#address): a node `n4`, a section `n4.2
 | `:end` | | Ends the active branch. | |
 | `:active` | | Sets the active branch. | |
 | `:map` | | Shows the graph. | |
+| `:jobs` | | Lists background jobs (experimental). | |
+| `:kill` | a node | Stops the job writing or revising it. | No |
+| `:retry` | a node | Runs its failed job again. | No |
 
 ## Marking ideas
 
@@ -127,6 +130,16 @@ Sets the active branch.
 ### `:map` {#map}
 
 Shows the graph.
+
+## Background jobs (experimental) {#jobs}
+
+These work with [jobs](/guide/how-a-turn-works#jobs) on.
+
+- `:jobs` lists the running and failed jobs: the node, new reply or revision, how long it has run, the rev a revision started from, and the worker's process id.
+- `:kill n7` stops the worker writing or revising `n7`. A new reply that was never written is dropped; a node being revised stays as it was.
+- `:retry n7` runs `n7`'s failed job again, with its prompt. A job fails when its worker exits without filing a reply.
+
+`:delete` of a node with a running job stops the job first.
 
 ## Open questions
 

@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLiJUc2spc56txWuXQs
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -21,5 +21,9 @@ export class FakeClock implements Clock {
     const s = new Date(this.t).toISOString();
     this.t += 1000;
     return s;
+  }
+  /** Doesn't wait: moves the clock on instead. */
+  async sleep(ms: number) {
+    this.t += ms;
   }
 }

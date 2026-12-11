@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLiJUc2spc56txWuXQs
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -22,6 +22,9 @@ import { route } from "../domain/graph/route.ts";
 import { parsePrompt } from "../domain/prompt/prompt.ts";
 import { document } from "../domain/view/view.ts";
 import { type Deps, hash } from "./deps.ts";
+import type { Host } from "./hooks.ts";
+import * as J from "./jobs.ts";
+import { withLock } from "./lock.ts";
 import { catwalkDir, ensureDir, readState, writeJson } from "./state.ts";
 
 /** A long chat reply is kept on the node, so nothing said only in chat is lost. */
@@ -29,7 +32,10 @@ const CHAT_KEEP_CHARS = 400;
 
 export function paths(root: string, name: string) {
   const dir = join(catwalkDir(root), "conversations", name);
-  return { dir, graph: join(dir, "graph.json"), draft: join(dir, "draft.md"), view: join(dir, "conversation.md"), nodes: join(dir, "nodes"), events: join(dir, "events.jsonl") };
+  return {
+    dir, graph: join(dir, "graph.json"), draft: join(dir, "draft.md"), view: join(dir, "conversation.md"), nodes: join(dir, "nodes"), events: join(dir, "events.jsonl"),
+    drafts: join(dir, "drafts"), jobs: join(dir, "jobs"), lock: join(dir, "graph.lock"), locks: join(dir, "locks"),
+  };
 }
 
 export type Conv = { g: G.Graph; p: ReturnType<typeof paths> };
@@ -49,11 +55,20 @@ export async function openConv(d: Deps, root: string, name?: string): Promise<Co
   return { g, p };
 }
 
+/**
+ * Open the conversation holding its graph lock, run `fn`, and release. Every change to
+ * graph.json goes through here: the hooks of the main session and of background workers run at once.
+ */
+export async function withConv<T>(d: Deps, root: string, fn: (c: Conv) => Promise<T>, name?: string): Promise<T> {
+  const n = name ?? (await readState(d, root)).conversation;
+  return withLock(d, paths(root, n).lock, async () => fn(await openConv(d, root, n)));
+}
+
 export async function saveConv(d: Deps, root: string, c: Conv, event?: Record<string, unknown>): Promise<void> {
   await ensureDir(d, root);
   await writeJson(d, c.p.graph, c.g);
   for (const n of Object.values(c.g.nodes)) {
-    if (c.g.pending?.target === n.id && c.g.pending.op === "new") continue;
+    if ((c.g.pending?.target === n.id && c.g.pending.op === "new") || G.writingJob(c.g, n.id)) continue;
     await d.fs.write(join(c.p.nodes, `${n.id}.md`), `<!-- ${n.id} · prompt: ${n.prompt.split("\n")[0]} -->\n${writeDoc(n.doc)}\n`);
   }
   for (const x of c.g.ghosts) if (!c.g.nodes[x.id]) await d.fs.remove(join(c.p.nodes, `${x.id}.md`));
@@ -65,8 +80,7 @@ export async function saveConv(d: Deps, root: string, c: Conv, event?: Record<st
 // The draft
 // ---------------------------------------------------------------------------
 
-function header(g: G.Graph, root: string, p: ReturnType<typeof paths>): string {
-  const pend = g.pending!;
+export function header(g: G.Graph, root: string, p: ReturnType<typeof paths>, pend: G.Pending = g.pending!): string {
   const t = pend.target;
   const task = pend.op === "new"
     ? `Write reply ${t}, under ${g.nodes[t]!.parent ?? "nothing (the first reply)"}.`
@@ -83,7 +97,7 @@ function header(g: G.Graph, root: string, p: ReturnType<typeof paths>): string {
   ].join("\n").replace(/-->(?=[\s\S]*-->)/g, "-- >");
 }
 
-const stripHeader = (draft: string) => draft.replace(/^\s*<!--\s*catwalk:[\s\S]*?-->\s*\n?/, "");
+export const stripHeader = (draft: string) => draft.replace(/^\s*<!--\s*catwalk:[\s\S]*?-->\s*\n?/, "");
 
 async function prepareDraft(d: Deps, root: string, c: Conv, op: "new" | "revise", target: string, prompt: string): Promise<void> {
   c.g.pending = { op, target, prompt, draftHash: "" };
@@ -157,7 +171,8 @@ export const HELP = `in catwalk mode, start a prompt with:
 commands (no model turn; addresses n4, n4.2, ranges n1..n5, sets n1 n3):
   :dead <set>  :alive <set>  :delete [--force] <range|set>  :splice <range|set>
   :squash <range>  :extract <sections> @<node>  :fold <range|set>  :unfold <range|set>
-  :stage [up to 3 nodes]  :stay [node|section]  :unstay  :end  :active <node>  :map`;
+  :stage [up to 3 nodes]  :stay [node|section]  :unstay  :end  :active <node>  :map
+  with /catwalk set jobs on: :jobs  :kill <node>  :retry <node>`;
 
 function turnContext(root: string, c: Conv): string {
   const pend = c.g.pending!;
@@ -172,16 +187,23 @@ function turnContext(root: string, c: Conv): string {
   ].join("\n");
 }
 
-export async function onPrompt(d: Deps, root: string, prompt: string): Promise<PromptResult> {
-  const c = await openConv(d, root);
+export async function onPrompt(d: Deps, root: string, prompt: string, host: Host = "claude"): Promise<PromptResult> {
+  const jobs = (await readState(d, root)).jobs === true;
+  return withConv(d, root, (c) => prompted(d, root, c, prompt, jobs, host));
+}
+
+async function prompted(d: Deps, root: string, c: Conv, prompt: string, jobs: boolean, host: Host): Promise<PromptResult> {
   await settle(d, c);
+  await J.reap(d, c);
   const done = G.beginOp(c.g);
   const parsed = parsePrompt(prompt);
   const at = d.clock.nowIso();
   const view = relative(root, c.p.view);
 
   if (parsed.kind === "command") {
-    const r = runCommand(c, parsed.name, parsed.args, at);
+    const r = J.COMMANDS.has(parsed.name) ? await J.command(d, root, c, parsed.name, parsed.args, host) : runCommand(c, parsed.name, parsed.args, at);
+    // a node a command removed takes its running job with it
+    await J.dropOrphans(d, c);
     done();
     await saveConv(d, root, c, r.ok ? { op: parsed.name, args: parsed.args } : undefined);
     return { block: `catwalk: ${r.ok ? "" : REFUSED}${r.msg}\nView: ${view}` };
@@ -192,6 +214,17 @@ export async function onPrompt(d: Deps, root: string, prompt: string): Promise<P
   if (r.kind === "refused" || r.kind === "moved") {
     await saveConv(d, root, c, r.kind === "moved" ? { op: "focus", id: c.g.focus } : undefined);
     return { block: `catwalk: ${r.kind === "refused" ? REFUSED : ""}${r.msg}\nView: ${view}` };
+  }
+  if (jobs) {
+    const refused = J.unsupported(host);
+    if (refused) {
+      await saveConv(d, root, c);
+      return { block: `catwalk: ${REFUSED}${refused}\nView: ${view}` };
+    }
+    const target = r.kind === "new" ? G.newNode(c.g, r.parent, r.text, at).id : r.target;
+    if (r.kind === "revise") G.setFocus(c.g, r.target);
+    const msg = await J.start(d, root, c, r.kind, target, r.text);
+    return { block: `catwalk: ${msg}\nView: ${view}` };
   }
   if (r.kind === "new") {
     const n = G.newNode(c.g, r.parent, r.text, at);
@@ -216,7 +249,10 @@ export async function runNavigation(d: Deps, root: string, prompt: string): Prom
 export type StopResult = { block?: string };
 
 export async function onStop(d: Deps, root: string, lastMessage: string, stopHookActive: boolean): Promise<StopResult> {
-  const c = await openConv(d, root);
+  return withConv(d, root, (c) => stopped(d, root, c, lastMessage, stopHookActive));
+}
+
+async function stopped(d: Deps, root: string, c: Conv, lastMessage: string, stopHookActive: boolean): Promise<StopResult> {
   const pend = c.g.pending;
   if (!pend) return {};
   const msg = lastMessage.trim();
@@ -266,6 +302,7 @@ export async function status(d: Deps, root: string): Promise<string[]> {
   lines.push(`  focus         ${g.focus ? `${g.focus} · ${G.lineage(g, g.focus).reverse().join(" › ")}` : `none${g.prev ? ` (was ${g.prev})` : ""}`}`);
   if (g.stay) lines.push(`  staying on    ${g.stay}`);
   if (g.staged.length) lines.push(`  on stage      ${g.staged.join(", ")}`);
+  if (g.jobs?.length) lines.push(`  jobs          ${g.jobs.map((j) => `${j.target} ${j.status}`).join(", ")} (:jobs)`);
   lines.push(`  view          ${relative(root, c.p.view)}`);
   return lines;
 }
