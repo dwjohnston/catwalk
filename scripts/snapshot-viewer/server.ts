@@ -127,8 +127,8 @@ function viewer(names: string[], current: string | undefined, shots: Shot[], sho
 <nav class="bar">
   <div class="group"><span>Snapshot</span><select id="snap">${options}</select></div>
   <div class="group" id="shots"><span>Screenshot</span>${shotButtons}${none}</div>
-  <button id="copy" title="Copy the frame's current size and scroll as a screenshots.json entry">Copy entry</button>
   <span class="info" id="info"></span>
+  <button id="copy" title="Copy the frame's current size and scroll as a screenshots.json entry">Copy entry</button>
 </nav>
 <div class="stage"><iframe id="frame" src="${src}" title="snapshot"></iframe></div>
 <script>
