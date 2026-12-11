@@ -13,14 +13,14 @@ Humans: add your notes here
 
 `/catwalk` is a skill, so it shows up as a slash command, but a UserPromptSubmit hook intercepts it and blocks the submission, so it doesn't actually have any effect. It's just there to be a slash command.
 
-| Command                          | Does                                       |
-| -------------------------------- | ------------------------------------------ |
-| `/catwalk`                       | Shows help, and which modes are on.        |
-| `/catwalk on`                    | Turns catwalk mode on.                     |
-| `/catwalk off`                   | Turns catwalk mode off.                    |
-| `/catwalk set <mode> <value>`    | Sets a mode. See [Modes](#modes).          |
-| `/catwalk new <conversation>`    | Starts a new conversation.                 |
-| `/catwalk switch <conversation>` | Switches to another conversation.          |
+| Command                          | Does                                    |
+| -------------------------------- | --------------------------------------- |
+| `/catwalk`                       | Shows help, and which modes are on.     |
+| `/catwalk on`                    | Turns catwalk mode on.                  |
+| `/catwalk off`                   | Turns catwalk mode off.                 |
+| `/catwalk set <mode> <value>`    | Sets a mode. See [Modes](#modes) below. |
+| `/catwalk new <conversation>`    | Starts a new conversation.              |
+| `/catwalk switch <conversation>` | Switches to another conversation.       |
 
 ## Modes
 
