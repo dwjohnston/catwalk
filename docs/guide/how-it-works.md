@@ -24,9 +24,12 @@ flowchart TD
   submit -- ":fold n3, @n4 alone" --> graph1["Update graph.json"]
   graph1 --> view1["Regenerate conversation.md"]
   view1 --> status["Status line back to you<br/>no model turn"]
-  submit -- "anything else" --> node["Add the node to graph.json"]
-  node --> draft["Write draft.md:<br/>a header naming the node"]
-  draft --> agent["Agent writes the reply<br/>into draft.md"]
+  submit -- "anything else" --> isnew{"New node?"}
+  isnew -- "yes: a bare prompt, @n4 …" --> node["Add the node to graph.json"]
+  node --> empty["Write draft.md:<br/>a header naming the new node"]
+  isnew -- "no: = …, @n4= …" --> current["Write draft.md:<br/>a header, then the node's<br/>current content"]
+  empty --> agent["Agent edits draft.md"]
+  current --> agent
   agent --> stop["Stop hook reads draft.md<br/>into graph.json"]
   stop --> files["Write nodes/&lt;id&gt;.md"]
   files --> view2["Regenerate conversation.md"]
