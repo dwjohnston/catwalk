@@ -53,7 +53,7 @@ Then open `.catwalk/conversations/main/conversation.md` in a markdown preview. S
 
 ## Docs
 
-[dwjohnston.github.io/catwalk](https://dwjohnston.github.io/catwalk/): the [guide](docs/index.md) and the [command reference](docs/reference.md).
+[dwjohnston.github.io/catwalk](https://dwjohnston.github.io/catwalk/): the [guide](docs/index.md) and the [reference](docs/reference/catwalk-command.md).
 
 ## Developing
 

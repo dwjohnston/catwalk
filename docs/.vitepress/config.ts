@@ -45,7 +45,7 @@ export default defineConfig({
   themeConfig: {
     logo: { src: "/logo.svg", alt: "" },
     nav: [
-      { text: "Guide", link: "/guide/what-is-catwalk", activeMatch: "/guide/" },
+      { text: "Guide", link: "/guide/motivation", activeMatch: "/guide/" },
       { text: "Reference", link: "/reference/catwalk-command", activeMatch: "/reference/" },
       { text: "Design", link: "/design/theme", activeMatch: "/design/" },
     ],
@@ -53,20 +53,17 @@ export default defineConfig({
       {
         text: "Guide",
         items: [
-          { text: "What is catwalk?", link: "/guide/what-is-catwalk" },
+          { text: "Motivation", link: "/guide/motivation" },
           { text: "Getting started", link: "/guide/getting-started" },
-          { text: "Concepts", link: "/guide/concepts" },
-          { text: "How a turn works", link: "/guide/how-a-turn-works" },
+          { text: "How it works", link: "/guide/how-it-works" },
         ],
       },
       {
         text: "Reference",
         items: [
           { text: "The /catwalk command", link: "/reference/catwalk-command" },
-          { text: "Prompt prefixes", link: "/reference/prompt-prefixes" },
-          { text: "Navigation commands", link: "/reference/navigation-commands" },
-          { text: "Files on disk", link: "/reference/files" },
-          { text: "Full command reference", link: "/reference" },
+          { text: "Graph commands", link: "/reference/graph-commands" },
+          { text: "Files", link: "/reference/files" },
         ],
       },
       {

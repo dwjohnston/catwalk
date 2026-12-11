@@ -7,7 +7,7 @@ nightStrut:
     - text: Get started
       link: /guide/getting-started
     - text: What is catwalk?
-      link: /guide/what-is-catwalk
+      link: /guide/motivation
       theme: alt
 features:
   - icon: <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="2" fill="#2a2238"/><rect x="18" y="3" width="11" height="11" rx="2" fill="#2a2238"/><rect x="3" y="18" width="11" height="11" rx="2" fill="#ff5c8a"/><rect x="18" y="18" width="11" height="11" rx="2" fill="#2a2238"/></svg>
@@ -46,4 +46,4 @@ Compare Redis with an in-process LRU          → n2, under n1
 :dead n3                                      → n3 becomes a dead end
 ```
 
-Your replies collect in `conversation.md`, drawn as a graph in your editor's markdown preview. The chat only gets one line a turn. [See how it works](/guide/what-is-catwalk).
+Your replies collect in `conversation.md`, drawn as a graph in your editor's markdown preview. The chat only gets one line a turn. [See how it works](/guide/motivation).

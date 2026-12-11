@@ -15,7 +15,7 @@ Humans: add your notes here
 Written from the spec in [issue #5](https://github.com/dwjohnston/catwalk/issues/5), ahead of the implementation.
 :::
 
-Type `/catwalk …` in Claude Code or GitHub Copilot CLI to run it with no model turn, or run `catwalk …` in a terminal in your project.
+Type `/catwalk …` in Claude Code or GitHub Copilot CLI. It runs in the prompt hook, with no model turn. Asked in plain words, such as "never commit", the agent runs it through the plugin's `catwalk` skill.
 
 | Command | Does |
 | --- | --- |
@@ -24,10 +24,13 @@ Type `/catwalk …` in Claude Code or GitHub Copilot CLI to run it with no model
 | `/catwalk off` | Turns catwalk mode off. |
 | `/catwalk set commit never` | Stops the agent from committing. |
 | `/catwalk set commit always` | Makes the agent commit before it ends a turn. |
+| `/catwalk set commit off` | Neither. This is the default. |
 | `/catwalk new <conversation>` | Starts a new conversation. |
 | `/catwalk switch <conversation>` | Switches to another conversation. |
 | `/catwalk prompt` | Says where catwalk mode's instructions to the agent are, for you to edit. |
 | `/catwalk prompt reset` | Puts the built-in instructions back. |
+
+A change reaches a running session with its next prompt, or with its next tool call if you made it mid-turn.
 
 ## `/catwalk on` and `/catwalk off` {#catwalk-on-off}
 
@@ -40,6 +43,7 @@ The commit setting is enforced by hooks, so it holds even if the agent forgets.
 | Value | The agent |
 | --- | --- |
 | `never` | Can't run `git commit`, `push`, `merge`, `rebase`, `cherry-pick`, `revert`, `am` or `tag`. |
+| `off` | Commits, or doesn't, as it would without catwalk. |
 | `always` | Can't end a turn while a file it edited that turn is uncommitted. It's sent back to commit, once a turn. |
 
 ## `/catwalk new` and `/catwalk switch` {#catwalk-new-switch}
@@ -74,8 +78,10 @@ puts the built-in instructions back in it. Like everything in `.catwalk/`, the f
 
 ## From a terminal
 
-The same commands work as `catwalk …` in a terminal in the project, for example `catwalk switch main`. Navigation commands work there too:
+Run the same commands with Bun, from the project's folder:
 
 ```bash
-catwalk :dead n4
+bun <plugin folder>/src/cli.ts switch main
 ```
+
+[Graph commands](/reference/graph-commands#commands) work there too, e.g. `bun <plugin folder>/src/cli.ts :dead n4`.

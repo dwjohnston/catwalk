@@ -48,6 +48,6 @@ It needs a markdown preview that renders HTML. VS Code's built-in preview does.
 
 ## The files catwalk writes
 
-Only catwalk writes `graph.json`, `conversation.md`, `nodes/` and `events.jsonl`. The agent is stopped from editing anything in `.catwalk/` except `draft.md`. Don't edit them by hand either: use [commands](/reference/navigation-commands), and catwalk keeps them in step.
+Only catwalk writes `graph.json`, `conversation.md`, `nodes/` and `events.jsonl`. The agent is stopped from editing anything in `.catwalk/` except `draft.md`. Don't edit them by hand either: use [commands](/reference/graph-commands), and catwalk keeps them in step.
 
 `events.jsonl` records every operation, so you can see how a conversation got to where it is.

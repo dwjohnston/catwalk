@@ -21,9 +21,19 @@ Written from the spec in [issue #5](https://github.com/dwjohnston/catwalk/issues
 - [Bun](https://bun.sh). The hooks run on Bun. Without it they do nothing, and your agent works as if catwalk weren't installed.
 - An editor with a markdown preview that renders HTML, such as VS Code, to read the graph.
 
+## Install Bun
+
+catwalk's hooks run on [Bun](https://bun.sh). Install it once, if you don't have it:
+
+```bash
+curl -fsSL https://bun.sh/install | bash
+```
+
+On Windows, use `powershell -c "irm bun.sh/install.ps1 | iex"`. Check it's on your `PATH` with `bun --version`.
+
 ## Install the plugin
 
-This repository is its own plugin marketplace, so you install catwalk straight from git.
+This repository is its own plugin marketplace, so you install catwalk straight from git. You get the latest release.
 
 ### Claude Code
 
@@ -48,6 +58,18 @@ copilot plugin install catwalk@catwalk
 ```
 
 catwalk works the same way in both. Copilot support has been tested with Copilot CLI 1.0.123.
+
+### Check it's installed
+
+Start a new session and type `/catwalk`. It prints help and the current settings, with no model turn. If nothing happens, check that `bun --version` works in the same shell.
+
+### Update
+
+```bash
+claude plugin marketplace update catwalk
+```
+
+With Copilot CLI, use `copilot plugin marketplace update catwalk`. The new version loads in your next session.
 
 ## Turn catwalk mode on
 
@@ -113,5 +135,5 @@ The graph stays in `.catwalk/`, and `/catwalk on` picks it up again.
 
 ## Next
 
-- [Concepts](/guide/concepts): focus, sections, dead ends, folds, stays and the stage.
-- [Prompt prefixes](/reference/prompt-prefixes) and [Navigation commands](/reference/navigation-commands): everything you can type.
+- [How it works](/guide/how-it-works): nodes, sections, the focus, and what happens in a turn.
+- [Graph commands](/reference/graph-commands): everything you can type.
