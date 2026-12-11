@@ -12,9 +12,11 @@
  *
  */
 
-// catwalk's state: one directory per project, `.catwalk/`, committed like any other.
+// catwalk's state: one directory per project, `.catwalk/`, committed like any other
+// except `sessions/`.
 //
 //   .catwalk/
+//     .gitignore                 `sessions/`: written once, the user's to edit
 //     state.json                 { on, modes, conversation }
 //     prompt.md                  catwalk mode's instructions to the agent: written with the built-in ones, the user's to edit
 //     sessions/<id>.json         per session: what was injected, files edited this turn
@@ -78,12 +80,14 @@ async function readJson<T>(d: Deps, path: string, fallback: T): Promise<T> {
 
 export const writeJson = (d: Deps, path: string, value: unknown) => d.fs.write(path, `${JSON.stringify(value, null, 2)}\n`);
 
+const GITIGNORE = "# Each agent session's own state, changed on every turn: not worth committing.\nsessions/\n";
 const OLD_GITIGNORE = "# catwalk's state: per person, never committed.\n*\n";
 
 export async function ensureDir(d: Deps, root: string): Promise<void> {
-  // Earlier versions ignored all of .catwalk/ in git. Remove that file if it's still ours.
+  // Earlier versions ignored all of .catwalk/. Replace that file if it's still theirs.
   const gi = join(catwalkDir(root), ".gitignore");
-  if ((await d.fs.read(gi)) === OLD_GITIGNORE) await d.fs.remove(gi);
+  const now = await d.fs.read(gi);
+  if (now === undefined || now === OLD_GITIGNORE) await d.fs.write(gi, GITIGNORE);
   if (!(await d.fs.exists(promptPath(root)))) await writeBuiltInPrompt(d, root);
 }
 

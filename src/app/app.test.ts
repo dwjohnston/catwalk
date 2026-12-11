@@ -56,7 +56,7 @@ test("/catwalk typed in Claude Code runs in the hook, with no model turn", async
   const out = await t.prompt("/catwalk on");
   expect(out).toMatchObject({ decision: "block", suppressOriginalPrompt: true });
   expect(reason(out)).toContain("catwalk mode on");
-  expect(await t.fs.exists(`${ROOT}/.catwalk/.gitignore`)).toBe(false);
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toEndWith("\nsessions/\n");
   expect(reason(await t.prompt("/catwalk"))).toContain("catwalk mode  on");
   expect(reason(await t.prompt("/catwalk set commit sometimes"))).toContain('no mode "commit"');
   expect(reason(await t.prompt("/catwalk frobnicate"))).toContain("unknown command");
@@ -130,14 +130,14 @@ test("catwalk's own files are write-protected, except the draft", async () => {
   expect(await t.hook("PreToolUse", { tool_name: "Bash", tool_input: { command: "rm -rf .catwalk/x" } })).toMatchObject({ hookSpecificOutput: { permissionDecision: "deny" } });
 });
 
-test("a .gitignore left by an earlier version is removed, one the user wrote is kept", async () => {
+test("a .gitignore left by an earlier version is replaced, one the user wrote is kept", async () => {
   const t = setup();
   await t.fs.write(`${ROOT}/.catwalk/.gitignore`, "# catwalk's state: per person, never committed.\n*\n");
   await t.prompt("/catwalk on");
-  expect(await t.fs.exists(`${ROOT}/.catwalk/.gitignore`)).toBe(false);
-  await t.fs.write(`${ROOT}/.catwalk/.gitignore`, "sessions/\n");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toEndWith("\nsessions/\n");
+  await t.fs.write(`${ROOT}/.catwalk/.gitignore`, "mine\n");
   await t.prompt("/catwalk off");
-  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toBe("sessions/\n");
+  expect(await t.fs.read(`${ROOT}/.catwalk/.gitignore`)).toBe("mine\n");
 });
 
 test("Copilot: its own output shape, and the Claude registration stands aside", async () => {

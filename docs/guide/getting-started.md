@@ -59,7 +59,7 @@ In your project, start a session and type:
 /catwalk on
 ```
 
-Catwalk creates a `.catwalk/` folder in the project. It isn't ignored in git, so you can commit your conversations. Your first conversation is called `main`.
+Catwalk creates a `.catwalk/` folder in the project. Commit it to keep your conversations: its own `.gitignore` leaves out only the per-session state. Your first conversation is called `main`.
 
 ## Open the view
 
