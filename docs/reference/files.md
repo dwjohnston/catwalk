@@ -17,6 +17,7 @@ catwalk keeps everything in a `.catwalk/` folder at the root of your project. Th
 .catwalk/
   .gitignore                  ignores everything in .catwalk/
   state.json                  whether catwalk mode is on, the commit setting, the current conversation
+  prompt.md                   catwalk mode's instructions to the agent, yours to edit
   sessions/
     <session-id>.json         per agent session: what it was told, the files it edited this turn
   conversations/
@@ -29,7 +30,7 @@ catwalk keeps everything in a `.catwalk/` folder at the root of your project. Th
       events.jsonl            every operation, one per line
 ```
 
-If your `.catwalk/` also has a `prompt.md`, an older version of catwalk wrote it, for the `/catwalk prompt` command that has since been removed. catwalk no longer reads it, so you can delete it.
+**`prompt.md`** holds catwalk mode's instructions to the agent. catwalk writes it with the built-in instructions when it first sets up `.catwalk/`. Edit it, and your text is what the agent gets from your next prompt. Keep the parts about the draft, or replies won't reach the graph. To get the built-in instructions back, delete the file. They apply at once, and catwalk writes the file again the next time you change a setting.
 
 ## The files you read
 

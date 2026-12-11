@@ -17,6 +17,7 @@
 //   .catwalk/
 //     .gitignore                 `*`
 //     state.json                 { on, commit, conversation }
+//     prompt.md                  catwalk mode's instructions to the agent: written with the built-in ones, the user's to edit
 //     sessions/<id>.json         per session: what was injected, files edited this turn
 //     conversations/<name>/
 //       graph.json               the graph (written only by catwalk)
@@ -26,6 +27,7 @@
 //       events.jsonl             every operation, appended
 import { dirname, join, resolve } from "node:path";
 import type { Deps } from "./deps.ts";
+import { CATWALK_ON } from "./instructions.ts";
 
 export const DIR = ".catwalk";
 export const DEFAULT_CONVERSATION = "main";
@@ -35,6 +37,8 @@ export type State = {
   on: boolean;
   commit?: CommitAxis;
   conversation: string;
+  /** catwalk mode's instructions to the agent, from `.catwalk/prompt.md`. Not kept in state.json. */
+  prompt?: string;
 };
 
 export type Session = {
@@ -80,16 +84,24 @@ export const writeJson = (d: Deps, path: string, value: unknown) => d.fs.write(p
 export async function ensureDir(d: Deps, root: string): Promise<void> {
   const gi = join(catwalkDir(root), ".gitignore");
   if (!(await d.fs.exists(gi))) await d.fs.write(gi, "# catwalk's state: per person, never committed.\n*\n");
+  if (!(await d.fs.exists(promptPath(root)))) await writeBuiltInPrompt(d, root);
 }
+
+/** Write catwalk mode's built-in instructions to `.catwalk/prompt.md`, for the user to edit. */
+export const writeBuiltInPrompt = (d: Deps, root: string) => d.fs.write(promptPath(root), `${CATWALK_ON}\n`);
+
+export const promptPath = (root: string) => join(catwalkDir(root), "prompt.md");
 
 export async function readState(d: Deps, root: string): Promise<State> {
   const s = await readJson<Partial<State>>(d, join(catwalkDir(root), "state.json"), {});
-  return { on: s.on === true, conversation: s.conversation || DEFAULT_CONVERSATION, ...(s.commit ? { commit: s.commit } : {}) };
+  const prompt = (await d.fs.read(promptPath(root)))?.trim();
+  return { on: s.on === true, conversation: s.conversation || DEFAULT_CONVERSATION, ...(s.commit ? { commit: s.commit } : {}), ...(prompt ? { prompt } : {}) };
 }
 
 export async function writeState(d: Deps, root: string, s: State): Promise<void> {
   await ensureDir(d, root);
-  await writeJson(d, join(catwalkDir(root), "state.json"), s);
+  const { prompt: _fromItsOwnFile, ...kept } = s;
+  await writeJson(d, join(catwalkDir(root), "state.json"), kept);
 }
 
 const sessionPath = (root: string, id: string) => join(catwalkDir(root), "sessions", `${id.replace(/[^\w.-]/g, "_")}.json`);

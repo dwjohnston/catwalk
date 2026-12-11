@@ -17,7 +17,7 @@
 import { relative } from "node:path";
 import * as conv from "./conversation.ts";
 import type { Deps } from "./deps.ts";
-import { type CommitAxis, findRoot, readState, writeState } from "./state.ts";
+import { type CommitAxis, findRoot, promptPath, readState, writeState } from "./state.ts";
 
 export const USAGE = `/catwalk                         help and info
 /catwalk on                      turn catwalk mode on: replies go into a conversation graph
@@ -32,7 +32,7 @@ const NAME = /^[\w.-]{1,64}$/;
 
 async function info(d: Deps, root: string): Promise<string> {
   const s = await readState(d, root);
-  const lines = [`catwalk · ${root}`, `  catwalk mode  ${s.on ? "on" : "off"}`, `  commit        ${s.commit ?? "off"}`];
+  const lines = [`catwalk · ${root}`, `  catwalk mode  ${s.on ? "on" : "off"}`, `  commit        ${s.commit ?? "off"}`, `  prompt        ${relative(root, promptPath(root))}`];
   if (s.on) lines.push(...(await conv.status(d, root)));
   return [...lines, "", USAGE, "", conv.HELP].join("\n");
 }
