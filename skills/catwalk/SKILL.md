@@ -1,6 +1,6 @@
 ---
 name: catwalk
-description: Runs the user's /catwalk command (on, off, set commit never|always|off, new <name>, switch <name>, or no arguments for help), and handles plain-words requests to change catwalk settings, like "never commit" or "turn the conversation graph on". Use it when the user types /catwalk or asks to change these settings.
+description: Runs the user's /catwalk command (on, off, set <mode> <value>, new <name>, switch <name>, or no arguments for help), and handles plain-words requests to change catwalk settings, like "turn the conversation graph on". Use it when the user types /catwalk or asks to change these settings.
 ---
 
 <!--
@@ -37,9 +37,7 @@ bun "$(find ~/.copilot ~/.claude -path '*catwalk*/src/cli.ts' 2>/dev/null | sort
 | `/catwalk` | none: shows help and the current settings |
 | `/catwalk on`, "turn on the conversation graph" | `on` |
 | `/catwalk off` | `off` |
-| `/catwalk set commit never`, "never commit" | `set commit never` |
-| `/catwalk set commit always`, "always commit" | `set commit always` |
-| "stop enforcing commits" | `set commit off` |
+| `/catwalk set <mode> <value>` | `set <mode> <value>` |
 | `/catwalk new <name>` | `new <name>` |
 | `/catwalk switch <name>` | `switch <name>` |
 

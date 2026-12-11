@@ -11,17 +11,14 @@ Humans: add your notes here
 
 # Files on disk
 
-Catwalk keeps its internal state and conversations in a `.catwalk/` folder at the root of your project. The folder has its own `.gitignore`, so none of it is committed. Remember to copy your final artifact out when done.
-
-🙋‍♂️ I don't know if we _want_ to git ignore things.
+Catwalk keeps its internal state and conversations in a `.catwalk/` folder at the root of your project. Catwalk doesn't ignore it in git: commit it like any other folder, or add it to your own `.gitignore`.
 
 ```text
 .catwalk/
-  .gitignore                  ignores everything in .catwalk/
-  state.json                  whether catwalk mode is on, the commit setting, the current conversation
+  state.json                  whether catwalk mode is on, the modes set, the current conversation
   prompt.md                   catwalk mode's instructions to the agent, in every conversation, yours to edit
   sessions/
-    <session-id>.json         per agent session: what it was told, the files it edited this turn
+    <session-id>.json         per agent session: what it was told
   conversations/
     <name>/
       conversation.md         the view: open this in a markdown preview

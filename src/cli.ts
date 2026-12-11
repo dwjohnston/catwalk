@@ -26,7 +26,6 @@ import type { Config, Deps } from "./app/deps.ts";
 import { type Host, type Input, handle } from "./app/hooks.ts";
 import type { Clock } from "./services/Clock/Clock.ts";
 import type { FileSystem } from "./services/FileSystem/FileSystem.ts";
-import type { Git } from "./services/Git/Git.ts";
 import type { Modules } from "./services/Modules/Modules.ts";
 
 let tmpSeq = 0;
@@ -64,18 +63,6 @@ export const realFs: FileSystem = {
 
 export const realClock: Clock = { nowIso: () => new Date().toISOString() };
 
-export const realGit: Git = {
-  async run(cwd, args) {
-    try {
-      const p = Bun.spawn(["git", ...args], { cwd, stdout: "pipe", stderr: "ignore" });
-      const [stdout, code] = await Promise.all([new Response(p.stdout).text(), p.exited]);
-      return { code, stdout };
-    } catch {
-      return { code: 127, stdout: "" };
-    }
-  },
-};
-
 export const realModules: Modules = {
   async load(path) {
     if (!(await realFs.exists(path))) return undefined;
@@ -91,7 +78,7 @@ function envConfig(): Config {
   };
 }
 
-export const realDeps = (): Deps => ({ fs: realFs, clock: realClock, git: realGit, modules: realModules, config: envConfig() });
+export const realDeps = (): Deps => ({ fs: realFs, clock: realClock, modules: realModules, config: envConfig() });
 
 /** Run a hook. Never fails: a catwalk bug must not break the user's session. */
 export async function runHook(d: Deps, event: string, host: Host, stdin: string): Promise<string> {

@@ -15,7 +15,6 @@
 // What the app depends on. Only src/cli.ts builds the real ones; tests pass fakes.
 import type { Clock } from "../services/Clock/Clock.ts";
 import type { FileSystem } from "../services/FileSystem/FileSystem.ts";
-import type { Git } from "../services/Git/Git.ts";
 import type { Modules } from "../services/Modules/Modules.ts";
 
 export type Config = {
@@ -27,7 +26,7 @@ export type Config = {
   cliCommand: string;
 };
 
-export type Deps = { fs: FileSystem; clock: Clock; git: Git; modules: Modules; config: Config };
+export type Deps = { fs: FileSystem; clock: Clock; modules: Modules; config: Config };
 
 /** A short, stable hash of a JSON value. Deterministic, so not banned. */
 export function hash(value: unknown): string {
