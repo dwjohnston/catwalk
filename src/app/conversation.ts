@@ -29,7 +29,7 @@ const CHAT_KEEP_CHARS = 400;
 
 export function paths(root: string, name: string) {
   const dir = join(catwalkDir(root), "conversations", name);
-  return { dir, graph: join(dir, "graph.json"), draft: join(dir, "draft.md"), view: join(dir, "conversation.md"), nodes: join(dir, "nodes"), events: join(dir, "events.jsonl") };
+  return { dir, prompt: join(dir, "prompt.md"), graph: join(dir, "graph.json"), draft: join(dir, "draft.md"), view: join(dir, "conversation.md"), nodes: join(dir, "nodes"), events: join(dir, "events.jsonl") };
 }
 
 export type Conv = { g: G.Graph; p: ReturnType<typeof paths> };
@@ -52,6 +52,8 @@ export async function openConv(d: Deps, root: string, name?: string): Promise<Co
 export async function saveConv(d: Deps, root: string, c: Conv, event?: Record<string, unknown>): Promise<void> {
   await ensureDir(d, root);
   await writeJson(d, c.p.graph, c.g);
+  // Empty until the user writes this conversation's own instructions into it.
+  if (!(await d.fs.exists(c.p.prompt))) await d.fs.write(c.p.prompt, "");
   for (const n of Object.values(c.g.nodes)) {
     if (c.g.pending?.target === n.id && c.g.pending.op === "new") continue;
     await d.fs.write(join(c.p.nodes, `${n.id}.md`), `<!-- ${n.id} · prompt: ${n.prompt.split("\n")[0]} -->\n${writeDoc(n.doc)}\n`);
