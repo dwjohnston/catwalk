@@ -1,0 +1,262 @@
+{
+  "name": "example",
+  "seq": 15,
+  "focus": "n15",
+  "prev": "n14",
+  "stay": null,
+  "staged": [],
+  "nodes": {
+    "n1": {
+      "id": "n1",
+      "parent": null,
+      "prompt": "Hey I need an example conversation to demonstrate catwalk. \n\nGive me three bullet points with your favourite things.\n\n↻ not enough emoji\n\n↻ Too verbose. Give me one emoji and max five words, no bold text.",
+      "doc": {
+        "preamble": "- 🏷️ Well-named variables\n- 🔴 Tests that fail usefully\n- ✂️ Small diffs",
+        "sections": []
+      },
+      "rev": 2,
+      "history": [
+        {
+          "prompt": "Hey I need an example conversation to demonstrate catwalk. \n\nGive me three bullet points with your favourite things.",
+          "source": "- **A well-named variable.** It saves a comment, a question and, sometimes, a bug.\n- **Tests that fail for the right reason.** A red test that points straight at the problem is a gift.\n- **Small diffs.** Easy to read, easy to review, easy to revert.",
+          "at": "2026-12-11T03:37:09.476Z"
+        },
+        {
+          "prompt": "Hey I need an example conversation to demonstrate catwalk. \n\nGive me three bullet points with your favourite things.\n\n↻ not enough emoji",
+          "source": "- 🏷️ **A well-named variable.** It saves a comment, a question and, sometimes, a bug. 🐛\n- 🔴 **Tests that fail for the right reason.** A red test that points straight at the problem is a gift. 🎁\n- 🤏 **Small diffs.** Easy to read, easy to review, easy to revert. ↩️",
+          "at": "2026-12-11T03:38:10.429Z"
+        }
+      ],
+      "created": "2026-12-11T03:36:23.826Z"
+    },
+    "n2": {
+      "id": "n2",
+      "parent": "n1",
+      "prompt": "Now explain why small diffs matter. Max 10 words",
+      "doc": {
+        "preamble": "Reviewers actually read them, so bugs get caught.",
+        "sections": []
+      },
+      "rev": 0,
+      "history": [],
+      "created": "2026-12-11T03:38:58.995Z"
+    },
+    "n3": {
+      "id": "n3",
+      "parent": "n1",
+      "prompt": "Same thing for tests.",
+      "doc": {
+        "preamble": "A useful failure points straight at the broken code.",
+        "sections": []
+      },
+      "rev": 0,
+      "history": [],
+      "created": "2026-12-11T03:39:20.177Z"
+    },
+    "n4": {
+      "id": "n4",
+      "parent": "n3",
+      "prompt": "test",
+      "doc": {
+        "preamble": "Received. 🐾",
+        "sections": []
+      },
+      "rev": 0,
+      "history": [],
+      "created": "2026-12-11T03:44:54.668Z"
+    },
+    "n5": {
+      "id": "n5",
+      "parent": "n4",
+      "prompt": "Ah we've gone back to light mode",
+      "doc": {
+        "preamble": "The light mode was my mistake. The graph should be dark Miami Night from the next render.",
+        "sections": [
+          {
+            "heading": "What went wrong",
+            "body": "I started the branch from `prerelease`, where the graph uses the experimental light palette (`electricBlueLight`). My edit searched for `const E = electricBlue;`, which doesn't appear there, so it changed nothing. The tests still passed because they check the old colours too. So my earlier \"done\" was wrong: the only change I committed was to a comment.",
+            "sections": []
+          },
+          {
+            "heading": "The fix",
+            "body": "Commit `fe909ed` on `feat/graph-miami-night` now adds `miamiNight` and makes it the palette the graph uses. The domain tests (including the WCAG contrast check), type check and lint pass.\n\n- Focus: mint `#2ee6c5`\n- Stage: pink `#ff5c8a`\n- Stayed cards: lavender `#c7a6ff`\n- Background: purple-black `#0e0b1a`\n\nIf it's still light after the next turn, the hooks are running a different copy of Catwalk, not this checkout. There's a cached plugin at `~/.claude/plugins/cache/catwalk/catwalk/0.0.0`, which uses the light palette.",
+            "sections": []
+          }
+        ]
+      },
+      "rev": 0,
+      "history": [],
+      "created": "2026-12-11T03:45:03.208Z"
+    },
+    "n6": {
+      "id": "n6",
+      "parent": "n5",
+      "prompt": "Alright, undo your change",
+      "doc": {
+        "preamble": "I've undone it. You're back on `docs/restructure-nav`, where the graph uses dark Electric Blue.\n\n- I deleted the `feat/graph-miami-night` branch, with both of its commits. Neither had been pushed.\n- If you want it back, the work is still at `fe909ed` (`git branch feat/graph-miami-night fe909ed`).\n- I didn't touch your untracked `screenshots/` files.",
+        "sections": []
+      },
+      "rev": 0,
+      "history": [],
+      "created": "2026-12-11T03:45:59.254Z"
+    },
+    "n7": {
+      "id": "n7",
+      "parent": "n6",
+      "prompt": "See @../../../screenshots/doc1.png and @../../../screenshots/doc2.png I need these to go into the splash page, instead of the current stuff that is ther (get rid of branchy from any reply... three promps in, your replies collect in... '",
+      "doc": {
+        "preamble": "The home page now shows the two screenshots in place of the old content. The docs build, and it's committed on `docs/restructure-nav` as `833b971`.",
+        "sections": [
+          {
+            "heading": "What changed",
+            "body": "- I removed the three feature cards: \"Branch from any reply\", \"Revise in place\" and \"Tidy up with no model turn\".\n- I replaced the \"Three prompts in\" section, including \"Your replies collect in…\", with a new section, **Ask, then revise in place**:\n  - `doc1.png` is now `docs/public/screenshots/first-reply.png`, captioned as the first reply drawn as a node.\n  - `doc2.png` is now `revise-in-place.png`, showing that `=` rewrites the reply as rev 2.\n- I kept the hero (tagline and buttons) and the \"Sample documentation\" box.",
+            "sections": []
+          },
+          {
+            "heading": "Worth checking",
+            "body": "- The screenshots show your avatar, the `meta-repo` dev container name and the `docs/restructure-nav` branch. You may want to crop them before publishing.\n- At about 2000px wide they're large for a home page, so they could do with resizing.\n- I left the originals in `screenshots/` untracked.",
+            "sections": []
+          }
+        ]
+      },
+      "rev": 0,
+      "history": [],
+      "created": "2026-12-11T03:47:25.764Z"
+    },
+    "n8": {
+      "id": "n8",
+      "parent": "n7",
+      "prompt": "Can we make that an aniamted gif or something?",
+      "doc": {
+        "preamble": "It's animated now, but it's a CSS crossfade rather than a GIF. The docs build, and it's committed as `f4fc08f`.",
+        "sections": [
+          {
+            "heading": "How it works",
+            "body": "The two screenshots sit on top of each other on the home page. Every 7 seconds the first reply fades into the rev 2 version, then back. It stays as sharp as the PNGs, and people who have reduced motion turned on see just the rev 2 frame.",
+            "sections": []
+          },
+          {
+            "heading": "Why not a GIF",
+            "body": "There's no ffmpeg or ImageMagick in this container. A GIF would also make the text blurry and come out larger than the two PNGs. If you'd still prefer a real GIF or WebP, install `ffmpeg` and I'll make one, ideally from a screen recording of an actual turn.\n\nI haven't watched it play in the browser: run `bun run docs:dev` to see it.",
+            "sections": []
+          }
+        ]
+      },
+      "rev": 0,
+      "history": [],
+      "created": "2026-12-11T03:48:00.617Z"
+    },
+    "n9": {
+      "id": "n9",
+      "parent": "n8",
+      "prompt": "That works for me, include @doc4",
+      "doc": {
+        "preamble": "The demo now cycles through all three screenshots, about 4 seconds each. The docs build, and it's committed as `d0f2cf4`.\n\n1. The first reply, `n1`\n2. `n1` revised in place, rev 2\n3. `n1` with two branches under it, `n2` and `n3` (`doc4.png`, now `docs/public/screenshots/branch.png`)\n\nThe section is now called **Ask, revise, branch**, and the intro has a sentence about `@n1`. With reduced motion turned on, it shows just the branching frame.\n\nI still haven't watched it play: run `bun run docs:dev` to check the timing.",
+        "sections": []
+      },
+      "rev": 0,
+      "history": [],
+      "created": "2026-12-11T03:48:31.559Z"
+    },
+    "n10": {
+      "id": "n10",
+      "parent": "n9",
+      "prompt": "Alright, this is looking good. Do a scan over all the docs. Any glaring typos, or palceholders?",
+      "doc": {
+        "preamble": "There are three typos, one leftover note-to-self, one stale banner and one stale description. I haven't changed anything yet.",
+        "sections": [
+          {
+            "heading": "Typos",
+            "body": "- `reference/files.md:14`: \"**Cctwalk** keeps its internal state…\"\n- `reference/files.md:48`: \"When catwalk on is the agent **recieves** these instructions.\" The spelling is wrong and the sentence is garbled. It should read something like \"When Catwalk mode is on, the agent receives these instructions.\"\n- `reference/graph-commands.md:51`: \"**refering**\" should be \"referring\".",
+            "sections": []
+          },
+          {
+            "heading": "Placeholders and stale text",
+            "body": "- `reference/files.md:16`: \"🙋‍♂️ I don't know if we _want_ to git ignore things.\" This is a note-to-self, published on the page.\n- `index.md`: the \"Sample documentation\" box says the docs were written ahead of the implementation and things \"may change before the first release\". 0.1.0 is out, so the box can go.\n- `design/theme.md:93`: the graph view description says a stayed node is **cyan**. Since `6dc58cd` it's mint green, and the branch to the focus is now a dimmer blue.",
+            "sections": []
+          },
+          {
+            "heading": "Rough patches",
+            "body": "These aren't typos.\n\n- `guide/motivation.md`:\n  - \"the screens of monospaced text **is**\" should be \"are\".\n  - Point 3 starts with \"Or,\", which doesn't follow from point 2.\n  - It says \"VSCode\" here but \"VS Code\" everywhere else.\n- `guide/how-it-works.md` has no `#` title, unlike every other page. It also says \"persisted on file system\", which needs \"the\".\n- `guide/getting-started.md:46` has a code fence with no language. The fence above it uses `bash`.\n- About 12 places use \"catwalk\" in prose where the house style is \"Catwalk\", for example \"catwalk creates a `.catwalk/` folder…\".\n\nWant me to fix all of these? The `files.md:16` question is yours to answer first: should `.catwalk/` be gitignored?",
+            "sections": []
+          }
+        ]
+      },
+      "rev": 0,
+      "history": [],
+      "created": "2026-12-11T03:49:56.179Z"
+    },
+    "n11": {
+      "id": "n11",
+      "parent": "n10",
+      "prompt": "create a pr",
+      "doc": {
+        "preamble": "I've opened the PR: [#20](https://github.com/dwjohnston/catwalk/pull/20). It's `docs/restructure-nav` into `prerelease`, with all 29 commits.",
+        "sections": [
+          {
+            "heading": "What's in it",
+            "body": "- **Docs:** the nav is split into Guide and Reference, and the home page has the three-screenshot demo. \"How it works\" has a flowchart of a turn, and the typos are fixed.\n- **Product changes on this branch:**\n  - the `^` and `^^` prompt prefixes are removed\n  - the `/catwalk prompt` command is removed\n  - each conversation gets its own `prompt.md`\n  - the graph goes back to dark Electric Blue, replacing `prerelease`'s light experiment\n\n  These are covered by the three existing changesets.",
+            "sections": []
+          },
+          {
+            "heading": "Worth a look before merging",
+            "body": "- The raw `screenshots/` folder was committed too. I flagged it in the PR description.\n- I haven't checked CI yet.",
+            "sections": []
+          }
+        ]
+      },
+      "rev": 0,
+      "history": [],
+      "created": "2026-12-11T03:57:12.096Z"
+    },
+    "n13": {
+      "id": "n13",
+      "parent": "n11",
+      "prompt": "Oh it's already there. Bring the link tot he top, as a single link `Documentation`",
+      "doc": {
+        "preamble": "I've opened the PR: [#23](https://github.com/dwjohnston/catwalk/pull/23). It's on a new branch, `docs/readme-docs-link`, from `prerelease`.\n\n- Right under the `# catwalk` heading, there's now a single link, [Documentation](https://dwjohnston.github.io/catwalk/).\n- The old \"Docs\" section is gone, along with its links to the markdown sources.\n\nThe working copy is now on `docs/readme-docs-link`, not `docs/restructure-nav`.",
+        "sections": []
+      },
+      "rev": 0,
+      "history": [],
+      "created": "2026-12-11T03:59:48.773Z"
+    },
+    "n14": {
+      "id": "n14",
+      "parent": "n13",
+      "prompt": "There's a conflict",
+      "doc": {
+        "preamble": "I've fixed it: GitHub now reports PR #23 as mergeable.",
+        "sections": [
+          {
+            "heading": "Cause",
+            "body": "PR #20 and the 0.2.0 release were merged into `prerelease` after I'd branched. Both touched the README near the \"Docs\" section, which my change removes, so Git couldn't merge it on its own.",
+            "sections": []
+          },
+          {
+            "heading": "Fix",
+            "body": "- I rebased `docs/readme-docs-link` onto the latest `prerelease`.\n- I resolved the conflict by keeping my version: the \"Docs\" section goes, and the `Documentation` link stays at the top.\n- I force-pushed the branch. The PR's diff is still just the README: 2 lines added, 4 removed.",
+            "sections": []
+          }
+        ]
+      },
+      "rev": 0,
+      "history": [],
+      "created": "2026-12-11T04:00:23.057Z"
+    },
+    "n15": {
+      "id": "n15",
+      "parent": "n14",
+      "prompt": "Documentation below the image",
+      "doc": {
+        "preamble": "The `Documentation` link now sits just below the image, above the intro paragraph. I've pushed it to PR [#23](https://github.com/dwjohnston/catwalk/pull/23).",
+        "sections": []
+      },
+      "rev": 0,
+      "history": [],
+      "created": "2026-12-11T04:00:59.783Z"
+    }
+  },
+  "ghosts": [],
+  "op": 17
+}
