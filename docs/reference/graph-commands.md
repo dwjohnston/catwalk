@@ -71,15 +71,17 @@ A range follows the graph, not the id order. n1 must be above n5 on one branch, 
 
 ## Prompt prefixes {#prefixes}
 
-The start of a prompt says where the reply goes. A reply always hangs from a node, never from a section.
+By default no prefixing, and not being on `:stay` mode means that a prompt is interpretted as 'create a node under the current focused node'.
 
-| Prefix   | The reply goes                                                                                   |
-| -------- | ------------------------------------------------------------------------------------------------ |
-| none     | Under the focus, as a new node. If the focus is a section, under its node.                       |
-| `= …`    | In place of the focus, as a revision. If the focus is a section, only that section is rewritten. |
-| `@n4 …`  | Under `n4`, as a new node. If `n4` already has replies, this starts a new branch.                |
-| `@n4= …` | In place of `n4`, as a revision. `@n4.2= …` revises only section `n4.2`.                         |
-| `@n4`    | Alone: only moves the focus, with no model turn. `@n4.2` focuses a section.                      |
+In `:stay` mode, a bare prompt means 'revise current focused mode'.
+
+| Prefix   | Example                          | The reply goes                                                                                   |
+| -------- | -------------------------------- | ------------------------------------------------------------------------------------------------ |
+| none     | `add sugar, eggs, milk`          | Under the focus, as a new node. If the focus is a section, under its node.                       |
+| `=`      | `= add sugar, eggs, milk`        | In place of the focus, as a revision. If the focus is a section, only that section is rewritten. |
+| `@n4`    | `@n4 add sugar, eggs, milk`      | Under `n4`, as a new node. If `n4` already has replies, this starts a new branch.                |
+| `@n4=`   | `@n4= add sugar, eggs, milk`     | In place of `n4`, as a revision. `@n4.2=` revises only section `n4.2`.                           |
+| `@n4`    | `@n4`                            | Alone: only moves the focus, with no model turn. `@n4.2` focuses a section.                      |
 
 ```text
 @n4.2= Use the numbers from the load test
