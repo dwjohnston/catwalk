@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLmBgf5SUUj8Wem9yKS
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -20,14 +20,15 @@
 //            to the user with no model turn, and a blocked Stop sends the agent
 //            back. Only the output shape differs. Checked against Copilot CLI 1.0.123.
 // Does nothing in a project until catwalk is turned on there, so it is safe to
-// install everywhere.
+// install everywhere. catwalk mode itself is per session: a session is off until
+// `/catwalk on` is run in it.
 import { resolve, sep } from "node:path";
 import { colourMessage } from "../domain/ansi.ts";
 import { runCatwalk } from "./commands.ts";
 import * as conv from "./conversation.ts";
 import { type Deps, hash } from "./deps.ts";
 import { instructions } from "./instructions.ts";
-import { DIR, type State, catwalkDir, findRoot, readSession, readState, startDir, writeSession } from "./state.ts";
+import { DIR, type Session, type State, catwalkDir, findRoot, readSession, readState, startDir, writeSession } from "./state.ts";
 import { lastAssistantText } from "./transcript.ts";
 
 export type Input = Record<string, unknown>;
@@ -65,6 +66,9 @@ function changedNotice(s: State, cli: string): string {
     : "The user turned catwalk off. Ignore earlier catwalk instructions.";
 }
 
+/** Worth telling the agent: a session that was never told anything, and has nothing on, has nothing to turn off. */
+const changed = (session: Session, s: State, cli: string) => session.injected !== undefined || instructions(s, cli) !== "";
+
 /** What a hook decided, before it is shaped for a host. */
 export type Result = { context?: string; deny?: string; block?: string };
 
@@ -73,25 +77,25 @@ const CATWALK_CMD = /^\s*\/catwalk(?:\s+([\s\S]*))?$/;
 export async function decide(d: Deps, event: string, input: Input): Promise<Result> {
   const cwd = String(field(input, "cwd") ?? "") || undefined;
   const start = startDir(d, cwd);
+  const sid = String(field(input, "session_id") ?? "default");
 
   // `/catwalk …` typed as a prompt runs here, before the .catwalk/ check, since
   // `/catwalk on` may create it.
   if (event === "UserPromptSubmit") {
     const m = CATWALK_CMD.exec(String(field(input, "prompt") ?? ""));
-    if (m) return { block: (await runCatwalk(d, (m[1] ?? "").trim().split(/\s+/).filter(Boolean), start)).out };
+    if (m) return { block: (await runCatwalk(d, (m[1] ?? "").trim().split(/\s+/).filter(Boolean), start, sid)).out };
   }
 
   const root = await findRoot(d, start);
   if (!(await d.fs.exists(catwalkDir(root)))) return {};
-  const state = await readState(d, root);
-  const sid = String(field(input, "session_id") ?? "default");
   const session = await readSession(d, root, sid);
+  const state = await readState(d, root, session);
   const cli = d.config.cliCommand;
   const here = cwd ?? root;
 
   switch (event) {
     case "SessionStart": {
-      const text = [instructions(state, cli), state.on ? await conv.sessionContext(d, root) : ""].filter(Boolean).join("\n\n");
+      const text = [instructions(state, cli), state.on ? await conv.sessionContext(d, root, state.conversation) : ""].filter(Boolean).join("\n\n");
       session.injected = settingsKey(state);
       await writeSession(d, root, sid, session);
       return text ? { context: text } : {};
@@ -109,12 +113,13 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
       }
       const parts: string[] = [];
       if (session.injected !== settingsKey(state)) {
-        parts.push(changedNotice(state, cli));
+        if (changed(session, state, cli)) parts.push(changedNotice(state, cli));
         session.injected = settingsKey(state);
       }
+      session.seen = d.clock.nowIso();
       await writeSession(d, root, sid, session);
       if (state.on) {
-        const r = await conv.onPrompt(d, root, prompt);
+        const r = await conv.onPrompt(d, root, state.conversation, prompt);
         if (r.block) return { block: r.block };
         if (r.context) parts.push(r.context);
       }
@@ -154,7 +159,7 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
       // with the next tool call.
       let context: string | undefined;
       if (session.injected !== settingsKey(state)) {
-        context = changedNotice(state, cli);
+        if (changed(session, state, cli)) context = changedNotice(state, cli);
         session.injected = settingsKey(state);
       }
       await writeSession(d, root, sid, session);
@@ -166,7 +171,7 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
       const reasons: string[] = [];
       if (state.on) {
         const said = String(field(input, "last_assistant_message") ?? "") || (await lastAssistantText(d.fs, field(input, "transcript_path")));
-        const r = await conv.onStop(d, root, said, active);
+        const r = await conv.onStop(d, root, state.conversation, said, active);
         if (r.block) reasons.push(r.block);
       }
       const block = reasons.join("\n\n");

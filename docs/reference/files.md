@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLmRGU35j1sVpkvT78X
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLmBgf5SUUj8Wem9yKS
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -16,10 +16,10 @@ Catwalk keeps its internal state and conversations in a `.catwalk/` folder at th
 ```text
 .catwalk/
   .gitignore                  ignores sessions/, state.json, conversations/; yours to edit
-  state.json                  whether catwalk mode is on, the modes set, the current conversation
+  state.json                  the project's settings: the modes set
   prompt.md                   catwalk mode's instructions to the agent, in every conversation, yours to edit
   sessions/
-    <session-id>.json         per agent session: what it was told
+    <session-id>.json         per agent session: whether catwalk mode is on, its conversation, what it was told
   conversations/
     <name>/
       conversation.md         the view: open this in a markdown preview
