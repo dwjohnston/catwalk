@@ -4,7 +4,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmBgf5SUUj8Wem9yKS
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -19,7 +19,7 @@
 //
 //   catwalk …                        the /catwalk command (src/app/commands.ts)
 //   catwalk hook <Event> <host>      a hook: its JSON on stdin, one JSON object on stdout
-import { appendFile, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { runCatwalk } from "./app/commands.ts";
 import type { Config, Deps } from "./app/deps.ts";
@@ -59,6 +59,14 @@ export const realFs: FileSystem = {
   async remove(path) {
     await rm(path, { force: true });
   },
+  async list(dir) {
+    try {
+      const entries = await readdir(dir, { withFileTypes: true });
+      return entries.filter((e) => e.isFile()).map((e) => e.name).sort();
+    } catch {
+      return [];
+    }
+  },
 };
 
 export const realClock: Clock = { nowIso: () => new Date().toISOString() };
@@ -79,6 +87,9 @@ function envConfig(): Config {
   return {
     projectDir: process.env.CATWALK_ROOT || process.env.CLAUDE_PROJECT_DIR || undefined,
     cwd: process.cwd(),
+    // Claude Code gives its shell commands the session's id, so a /catwalk the
+    // skill runs from a shell acts on the session it was asked in.
+    sessionId: process.env.CATWALK_SESSION || process.env.CLAUDE_CODE_SESSION_ID || undefined,
     cliCommand: `bun "${join(import.meta.dir, "cli.ts")}"`,
   };
 }

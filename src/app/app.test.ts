@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLmBgf5SUUj8Wem9yKS
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -25,10 +25,11 @@ const ROOT = "/work/proj";
 const CONV = `${ROOT}/.catwalk/conversations/main`;
 const DRAFT = `${CONV}/draft.md`;
 
+// runCatwalk from a "shell" runs in session s1, as Claude Code's CLAUDE_CODE_SESSION_ID would say.
 function setup() {
   const fs = new FakeFileSystem();
   const git = new FakeGit(ROOT);
-  const d: Deps = { fs, clock: new FakeClock(), git, config: { cwd: ROOT, cliCommand: "catwalk" } };
+  const d: Deps = { fs, clock: new FakeClock(), git, config: { cwd: ROOT, cliCommand: "catwalk", sessionId: "s1" } };
   const hook = (event: string, input: Input = {}, host: Host = "claude"): Promise<Output> =>
     handle(d, event, { session_id: "s1", cwd: ROOT, ...input }, host);
   const prompt = (text: string, host: Host = "claude") => hook("UserPromptSubmit", { prompt: text }, host);
@@ -294,7 +295,7 @@ test(".catwalk/prompt.md: written with the built-in instructions, and the user's
   const ctx = context(await t.prompt("q1"));
   expect(ctx).toContain("Write haiku into the draft.");
   expect(ctx).not.toContain("## catwalk mode is on");
-  expect(JSON.parse((await t.fs.read(`${ROOT}/.catwalk/state.json`))!)).not.toHaveProperty("prompt");
+  expect(JSON.parse((await t.fs.read(`${ROOT}/.catwalk/state.json`)) ?? "{}")).not.toHaveProperty("prompt");
 });
 
 test("a conversation's prompt.md adds to the root one, for that conversation only", async () => {
@@ -311,7 +312,7 @@ test("a conversation's prompt.md adds to the root one, for that conversation onl
   expect(ctx).toContain("Keep this node as a todo list.");
   await run("new", "other");
   expect(context(await t.prompt("q3"))).not.toContain("Keep this node as a todo list.");
-  expect(JSON.parse((await t.fs.read(`${ROOT}/.catwalk/state.json`))!)).not.toHaveProperty("conversationPrompt");
+  expect(JSON.parse((await t.fs.read(`${ROOT}/.catwalk/state.json`)) ?? "{}")).not.toHaveProperty("conversationPrompt");
 });
 
 test("SessionStart gives the agent the conversation from the first reply to the focus", async () => {

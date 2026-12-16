@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmBgf5SUUj8Wem9yKS
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -22,6 +22,8 @@ export type Config = {
   projectDir?: string;
   /** The process's working directory. */
   cwd: string;
+  /** The host session a shell command runs in, when the host says (CATWALK_SESSION, CLAUDE_CODE_SESSION_ID). */
+  sessionId?: string;
   /** How to run the catwalk CLI from a shell, e.g. `bun "/path/to/plugin/src/cli.ts"`. */
   cliCommand: string;
 };

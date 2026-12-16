@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLmBgf5SUUj8Wem9yKS
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -22,7 +22,7 @@ import { route } from "../domain/graph/route.ts";
 import { parsePrompt } from "../domain/prompt/prompt.ts";
 import { document } from "../domain/view/view.ts";
 import { type Deps, hash } from "./deps.ts";
-import { catwalkDir, ensureDir, readState, writeJson } from "./state.ts";
+import { catwalkDir, ensureDir, writeJson } from "./state.ts";
 
 /** A long chat reply is kept on the node, so nothing said only in chat is lost. */
 const CHAT_KEEP_CHARS = 400;
@@ -34,8 +34,7 @@ export function paths(root: string, name: string) {
 
 export type Conv = { g: G.Graph; p: ReturnType<typeof paths> };
 
-export async function openConv(d: Deps, root: string, name?: string): Promise<Conv> {
-  const n = name ?? (await readState(d, root)).conversation;
+export async function openConv(d: Deps, root: string, n: string): Promise<Conv> {
   const p = paths(root, n);
   const text = await d.fs.read(p.graph);
   let g = G.newGraph(n);
@@ -173,8 +172,8 @@ function turnContext(root: string, c: Conv): string {
   ].join("\n");
 }
 
-export async function onPrompt(d: Deps, root: string, prompt: string): Promise<PromptResult> {
-  const c = await openConv(d, root);
+export async function onPrompt(d: Deps, root: string, name: string, prompt: string): Promise<PromptResult> {
+  const c = await openConv(d, root, name);
   await settle(d, c);
   const done = G.beginOp(c.g);
   const parsed = parsePrompt(prompt);
@@ -207,17 +206,17 @@ export async function onPrompt(d: Deps, root: string, prompt: string): Promise<P
 }
 
 /** Run a navigation command from a terminal: `catwalk :dead n4`. */
-export async function runNavigation(d: Deps, root: string, prompt: string): Promise<string> {
+export async function runNavigation(d: Deps, root: string, name: string, prompt: string): Promise<string> {
   const parsed = parsePrompt(prompt);
   if (parsed.kind === "prompt" && parsed.text) return "that's a prompt, not a navigation command. Send it in the agent's chat.";
-  const r = await onPrompt(d, root, prompt);
+  const r = await onPrompt(d, root, name, prompt);
   return r.block ?? "";
 }
 
 export type StopResult = { block?: string };
 
-export async function onStop(d: Deps, root: string, lastMessage: string, stopHookActive: boolean): Promise<StopResult> {
-  const c = await openConv(d, root);
+export async function onStop(d: Deps, root: string, name: string, lastMessage: string, stopHookActive: boolean): Promise<StopResult> {
+  const c = await openConv(d, root, name);
   const pend = c.g.pending;
   if (!pend) return {};
   const msg = lastMessage.trim();
@@ -247,8 +246,8 @@ export async function onStop(d: Deps, root: string, lastMessage: string, stopHoo
 }
 
 /** For the agent at the start of a session. */
-export async function sessionContext(d: Deps, root: string): Promise<string> {
-  const c = await openConv(d, root);
+export async function sessionContext(d: Deps, root: string, name: string): Promise<string> {
+  const c = await openConv(d, root, name);
   const lines = [
     `catwalk conversation ${JSON.stringify(c.g.name)}. Draft (the only file you write replies to): ${c.p.draft}`,
     `View: ${c.p.view}`,
@@ -260,8 +259,8 @@ export async function sessionContext(d: Deps, root: string): Promise<string> {
 }
 
 /** For the user: where the conversation is. */
-export async function status(d: Deps, root: string): Promise<string[]> {
-  const c = await openConv(d, root);
+export async function status(d: Deps, root: string, name: string): Promise<string[]> {
+  const c = await openConv(d, root, name);
   const g = c.g;
   const lines = [`  conversation  ${g.name} (${Object.keys(g.nodes).length} replies)`];
   lines.push(`  focus         ${g.focus ? `${g.focus} · ${G.lineage(g, g.focus).reverse().join(" › ")}` : `none${g.prev ? ` (was ${g.prev})` : ""}`}`);
