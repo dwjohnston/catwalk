@@ -74,6 +74,15 @@ const changed = (session: Session, s: State, cli: string) => session.injected !=
 export type Result = { context?: string; deny?: string; block?: string };
 
 const CATWALK_CMD = /^\s*\/catwalk(?:\s+([\s\S]*))?$/;
+// Copilot CLI expands a typed `/catwalk on` into the skill's text before the
+// prompt hook runs, with the arguments on a last `ARGUMENTS:` line.
+const CATWALK_SKILL = /^The user explicitly invoked the "\/catwalk" skill\.[\s\S]*<skill-context name="catwalk">[\s\S]*\nARGUMENTS:([^\n]*)\n?<\/skill-context>\s*$/;
+
+/** The arguments of a `/catwalk …` the user typed, or undefined. */
+export function typedCatwalk(prompt: string): string[] | undefined {
+  const m = CATWALK_CMD.exec(prompt) ?? CATWALK_SKILL.exec(prompt);
+  return m ? (m[1] ?? "").trim().split(/\s+/).filter(Boolean) : undefined;
+}
 
 export async function decide(d: Deps, event: string, input: Input): Promise<Result> {
   const cwd = String(field(input, "cwd") ?? "") || undefined;
@@ -83,8 +92,8 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
   // `/catwalk …` typed as a prompt runs here, before the .catwalk/ check, since
   // `/catwalk on` may create it.
   if (event === "UserPromptSubmit") {
-    const m = CATWALK_CMD.exec(String(field(input, "prompt") ?? ""));
-    if (m) return { block: (await runCatwalk(d, (m[1] ?? "").trim().split(/\s+/).filter(Boolean), start, sid)).out };
+    const args = typedCatwalk(String(field(input, "prompt") ?? ""));
+    if (args) return { block: (await runCatwalk(d, args, start, sid)).out };
   }
 
   const root = await findRoot(d, start);
