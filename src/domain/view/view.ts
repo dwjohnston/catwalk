@@ -77,10 +77,16 @@ function fullPrompt(n: Node): string {
   return `<details><summary>Full prompt</summary><pre>${esc(prompt).replace(/\n/g, "&#10;")}</pre></details>`;
 }
 
+/** What the user set the node for with :instruct, at the top of its card. */
+function instructionNote(n: Node): string {
+  if (!n.instruction) return "";
+  return `<p style="font-size:11px;color:${graphColours.muted};border-left:2px solid ${graphColours.line};padding-left:6px"><b>:instruct</b> ${esc(n.instruction)}</p>`;
+}
+
 function nodeText(g: Graph, n: Node): string {
-  if (g.pending?.target === n.id && g.pending.op === "new") return `${fullPrompt(n)}<p><i>writing…</i></p>`;
+  if (g.pending?.target === n.id && g.pending.op === "new") return `${instructionNote(n)}${fullPrompt(n)}<p><i>writing…</i></p>`;
   const chat = n.chat ? `<details><summary>Also said in the chat</summary>${inlineHtml(n.chat)}</details>` : "";
-  return fullPrompt(n) + inlineHtml(n.doc.preamble) + chat;
+  return instructionNote(n) + fullPrompt(n) + inlineHtml(n.doc.preamble) + chat;
 }
 
 export function layoutState(g: Graph): LayoutState | undefined {
