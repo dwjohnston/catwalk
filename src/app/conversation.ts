@@ -279,6 +279,19 @@ export async function sessionContext(d: Deps, root: string, name: string): Promi
   return lines.join("\n");
 }
 
+/**
+ * The branch above the reply being written, for a session that hasn't seen it:
+ * up to the parent of a new reply, or up to the node being revised.
+ */
+export async function pendingHistory(d: Deps, root: string, name: string): Promise<string> {
+  const { g } = await openConv(d, root, name);
+  if (!g.pending) return "";
+  const id = G.nodeOf(g.pending.target);
+  const upTo = g.pending.op === "new" ? (g.nodes[id]?.parent ?? null) : id;
+  const branch = upTo ? G.branchTranscript(g, upTo) : "";
+  return branch ? `The conversation so far on this branch, from the first reply to ${upTo} (inject-history is on):\n\n${branch}` : "";
+}
+
 /** For the user: where the conversation is. */
 export async function status(d: Deps, root: string, name: string): Promise<string[]> {
   const c = await openConv(d, root, name);

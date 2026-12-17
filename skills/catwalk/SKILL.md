@@ -1,6 +1,6 @@
 ---
 name: catwalk
-description: Runs the user's /catwalk command (on, off, set <mode> <value>, new <name>, switch <name>, or no arguments for help), and handles plain-words requests to change catwalk settings, like "turn the conversation graph on". Use it when the user types /catwalk or asks to change these settings.
+description: Runs the user's /catwalk command (on, off, set <mode> <value>, set inject-history on|off, new <name>, switch <name>, or no arguments for help), and handles plain-words requests to change catwalk settings, like "turn the conversation graph on". Use it when the user types /catwalk or asks to change these settings.
 ---
 
 <!--
@@ -16,7 +16,7 @@ Humans: add your notes here
 
 # catwalk
 
-catwalk keeps its settings in `.catwalk/`, and its hooks apply them. catwalk mode and its conversation are per session; the commit setting is per project. Only the `catwalk` command changes them. Never edit `.catwalk/` yourself.
+catwalk keeps its settings in `.catwalk/`, and its hooks apply them. catwalk mode and its conversation are per session; the commit and inject-history settings are per project. Only the `catwalk` command changes them. Never edit `.catwalk/` yourself.
 
 ## Run the command
 
@@ -38,6 +38,8 @@ bun "$(find ~/.copilot ~/.claude -path '*catwalk*/src/cli.ts' 2>/dev/null | sort
 | `/catwalk on`, "turn on the conversation graph" | `on` (or `on <name>` for a named conversation) |
 | `/catwalk off` | `off` |
 | `/catwalk set <mode> <value>` | `set <mode> <value>` |
+| `/catwalk set inject-history on`, "give new sessions the conversation so far" | `set inject-history on` |
+| `/catwalk set inject-history off` | `set inject-history off` |
 | `/catwalk new <name>` | `new <name>` |
 | `/catwalk switch <name>` | `switch <name>` |
 

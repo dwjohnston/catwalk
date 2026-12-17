@@ -18,7 +18,7 @@
 import { expect, test } from "bun:test";
 import { FakeClock } from "../services/Clock/FakeClock.ts";
 import { FakeFileSystem } from "../services/FileSystem/FakeFileSystem.ts";
-import { FakeGit } from "../services/Git/FakeGit.ts";
+import { FakeModules } from "../services/Modules/FakeModules.ts";
 import type { Deps } from "./deps.ts";
 import { type Input, type Output, handle } from "./hooks.ts";
 
@@ -27,7 +27,7 @@ const DIR = `${ROOT}/.catwalk/conversations/main`;
 
 function setup() {
   const fs = new FakeFileSystem();
-  const d: Deps = { fs, clock: new FakeClock(), git: new FakeGit(ROOT), config: { cwd: ROOT, cliCommand: "catwalk" } };
+  const d: Deps = { fs, clock: new FakeClock(), modules: new FakeModules(), config: { cwd: ROOT, cliCommand: "catwalk" } };
   const hook = (event: string, input: Input = {}): Promise<Output> => handle(d, event, { session_id: "s", cwd: ROOT, ...input }, "claude");
   const prompt = (text: string) => hook("UserPromptSubmit", { prompt: text });
   /** A full turn: the prompt, then the agent writes the draft and stops. */

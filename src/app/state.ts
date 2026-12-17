@@ -18,7 +18,7 @@
 //
 //   .catwalk/
 //     .gitignore                 `sessions/`, `state.json`, `conversations/`: written once, the user's to edit
-//     state.json                 { modes }: the project's settings, for every session
+//     state.json                 { modes, injectHistory }: the project's settings, for every session
 //     prompt.md                  catwalk mode's instructions to the agent: written with the built-in ones, the user's to edit
 //     sessions/<id>.json         per session: catwalk mode and its conversation, what was injected, files edited this turn
 //
@@ -44,6 +44,8 @@ export type State = {
   on: boolean;
   /** The value chosen for each mode in `MODES` (instructions.ts). A mode left out is off. */
   modes?: Record<string, string>;
+  /** Give a session the branch's earlier replies on its first prompt in a conversation. */
+  injectHistory?: boolean;
   conversation: string;
   /** catwalk mode's instructions to the agent, from `.catwalk/prompt.md`. Not kept in state.json. */
   prompt?: string;
@@ -60,6 +62,8 @@ export type Session = {
   seen?: string;
   /** Hash of the settings last injected into this session. */
   injected?: string;
+  /** The conversation whose branch this session has already been given. Cleared when a session starts. */
+  history?: string;
   /**
    * The reason the Stop hook last gave for sending the agent back. Copilot CLI
    * passes it back in as the next prompt; that prompt continues the turn.
@@ -125,7 +129,7 @@ export const conversationPromptPath = (root: string, name: string) => join(catwa
  * `conversation`, from before catwalk mode was per session, are ignored.
  */
 export async function readState(d: Deps, root: string, binding?: Pick<Session, "on" | "conversation">): Promise<State> {
-  const s = await readJson<{ modes?: Record<string, string> }>(d, join(catwalkDir(root), "state.json"), {});
+  const s = await readSettings(d, root);
   const conversation = binding?.conversation || DEFAULT_CONVERSATION;
   const prompt = (await d.fs.read(promptPath(root)))?.trim();
   const conversationPrompt = (await d.fs.read(conversationPromptPath(root, conversation)))?.trim();
@@ -133,15 +137,21 @@ export async function readState(d: Deps, root: string, binding?: Pick<Session, "
     on: binding?.on === true,
     conversation,
     ...(s.modes && Object.keys(s.modes).length ? { modes: s.modes } : {}),
+    ...(s.injectHistory ? { injectHistory: true } : {}),
     ...(prompt ? { prompt } : {}),
     ...(conversationPrompt ? { conversationPrompt } : {}),
   };
 }
 
-/** Write the project's settings. catwalk mode and the conversation are the session's: see writeSession. */
-export async function writeState(d: Deps, root: string, s: Pick<State, "modes">): Promise<void> {
+type Settings = Pick<State, "modes" | "injectHistory">;
+const settingsPath = (root: string) => join(catwalkDir(root), "state.json");
+const readSettings = (d: Deps, root: string) => readJson<Settings>(d, settingsPath(root), {});
+
+/** Change some of the project's settings and keep the rest. catwalk mode and the conversation are the session's: see writeSession. */
+export async function writeState(d: Deps, root: string, change: { [K in keyof Settings]: Settings[K] | undefined }): Promise<void> {
   await ensureDir(d, root);
-  await writeJson(d, join(catwalkDir(root), "state.json"), s.modes && Object.keys(s.modes).length ? { modes: s.modes } : {});
+  const s: Settings = { ...(await readSettings(d, root)), ...change };
+  await writeJson(d, settingsPath(root), { ...(s.modes && Object.keys(s.modes).length ? { modes: s.modes } : {}), ...(s.injectHistory ? { injectHistory: true } : {}) });
 }
 
 const sessionsDir = (root: string) => join(catwalkDir(root), "sessions");

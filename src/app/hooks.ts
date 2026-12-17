@@ -109,6 +109,8 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
     case "SessionStart": {
       const text = [instructions(state, cli), state.on ? await conv.sessionContext(d, root, state.conversation) : ""].filter(Boolean).join("\n\n");
       session.injected = settingsKey(state);
+      // The SessionStart context carries the focused branch.
+      session.history = state.on ? state.conversation : undefined;
       await writeSession(d, root, sid, session);
       return text ? { context: text } : {};
     }
@@ -133,6 +135,13 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
       if (state.on) {
         const r = await conv.onPrompt(d, root, state.conversation, prompt);
         if (r.block) return { block: r.block };
+        // A session's first turn in this conversation: catch it up on the branch.
+        if (r.context && state.injectHistory && session.history !== state.conversation) {
+          const history = await conv.pendingHistory(d, root, state.conversation);
+          if (history) parts.push(history);
+          session.history = state.conversation;
+          await writeSession(d, root, sid, session);
+        }
         if (r.context) parts.push(r.context);
       }
       return parts.length ? { context: parts.join("\n\n") } : {};
