@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmBgf5SUUj8Wem9yKS
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -35,5 +35,14 @@ export class FakeFileSystem implements FileSystem {
   }
   async remove(path: string) {
     this.files.delete(path);
+  }
+  async list(dir: string) {
+    const prefix = dir.endsWith("/") ? dir : `${dir}/`;
+    const names: string[] = [];
+    for (const k of this.files.keys()) {
+      const rest = k.startsWith(prefix) ? k.slice(prefix.length) : "";
+      if (rest && !rest.includes("/")) names.push(rest);
+    }
+    return names.sort();
   }
 }

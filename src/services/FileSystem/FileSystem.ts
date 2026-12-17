@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmBgf5SUUj8Wem9yKS
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -23,4 +23,6 @@ export interface FileSystem {
   exists(path: string): Promise<boolean>;
   /** Remove a file. No error when it is missing. */
   remove(path: string): Promise<void>;
+  /** The names of the files directly in a directory. Empty when it is missing. */
+  list(dir: string): Promise<string[]>;
 }

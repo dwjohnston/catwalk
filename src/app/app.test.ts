@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLmBgf5SUUj8Wem9yKS
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -25,10 +25,11 @@ const ROOT = "/work/proj";
 const CONV = `${ROOT}/.catwalk/conversations/main`;
 const DRAFT = `${CONV}/draft.md`;
 
+// runCatwalk from a "shell" runs in session s1, as Claude Code's CLAUDE_CODE_SESSION_ID would say.
 function setup() {
   const fs = new FakeFileSystem();
   const modules = new FakeModules();
-  const d: Deps = { fs, clock: new FakeClock(), modules, config: { cwd: ROOT, cliCommand: "catwalk" } };
+  const d: Deps = { fs, clock: new FakeClock(), modules, config: { cwd: ROOT, cliCommand: "catwalk", sessionId: "s1" } };
   const hook = (event: string, input: Input = {}, host: Host = "claude"): Promise<Output> =>
     handle(d, event, { session_id: "s1", cwd: ROOT, ...input }, host);
   const prompt = (text: string, host: Host = "claude") => hook("UserPromptSubmit", { prompt: text }, host);
@@ -166,6 +167,20 @@ test("Copilot: /catwalk runs in the prompt hook, with no model turn and no node"
   expect(Object.keys((await t.graph()).nodes)).toEqual([]);
 });
 
+// Copilot CLI 1.0.123 hands the prompt hook the skill's expanded text, not what was typed.
+const copilotSkill = (args: string) =>
+  `The user explicitly invoked the "/catwalk" skill. Follow its instructions now.\n\n<skill-context name="catwalk">\nBase directory for this skill: /plugin/skills/catwalk\n\n# catwalk\n\nRun \`/catwalk on\`.\n\n\nARGUMENTS: ${args}\n</skill-context>`;
+
+test("Copilot: /catwalk expanded into the skill still runs in the prompt hook, with no node", async () => {
+  const t = setup();
+  expect(reason(await t.prompt(copilotSkill("on"), "copilot"))).toContain("catwalk mode on");
+  expect(reason(await t.prompt(copilotSkill(""), "copilot"))).toContain("catwalk mode  on");
+  expect(reason(await t.prompt(copilotSkill("new design-review"), "copilot"))).toContain(`conversation "design-review"`);
+  expect(Object.keys((await t.graph()).nodes)).toEqual([]);
+  // Quoting the skill inside a longer prompt doesn't run it.
+  expect(await t.prompt(`look at this:\n${copilotSkill("off")}\nwhy?`, "copilot")).not.toMatchObject({ decision: "block" });
+});
+
 test("Copilot: a settings change arrives with the next prompt, and a prompt gets its draft", async () => {
   const t = setup();
   await t.hook("SessionStart", {}, "copilot");
@@ -280,7 +295,7 @@ test(".catwalk/prompt.md: written with the built-in instructions, and the user's
   const ctx = context(await t.prompt("q1"));
   expect(ctx).toContain("Write haiku into the draft.");
   expect(ctx).not.toContain("## catwalk mode is on");
-  expect(JSON.parse((await t.fs.read(`${ROOT}/.catwalk/state.json`))!)).not.toHaveProperty("prompt");
+  expect(JSON.parse((await t.fs.read(`${ROOT}/.catwalk/state.json`)) ?? "{}")).not.toHaveProperty("prompt");
 });
 
 test("a conversation's prompt.md adds to the root one, for that conversation only", async () => {
@@ -297,7 +312,7 @@ test("a conversation's prompt.md adds to the root one, for that conversation onl
   expect(ctx).toContain("Keep this node as a todo list.");
   await run("new", "other");
   expect(context(await t.prompt("q3"))).not.toContain("Keep this node as a todo list.");
-  expect(JSON.parse((await t.fs.read(`${ROOT}/.catwalk/state.json`))!)).not.toHaveProperty("conversationPrompt");
+  expect(JSON.parse((await t.fs.read(`${ROOT}/.catwalk/state.json`)) ?? "{}")).not.toHaveProperty("conversationPrompt");
 });
 
 test("SessionStart gives the agent the conversation from the first reply to the focus", async () => {

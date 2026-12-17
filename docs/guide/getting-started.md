@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLguyVCkUbTCPzphcYQ
+Session Id: session_01LCLeLhTK9QwVrUWrM9iyHp, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmBgf5SUUj8Wem9yKS
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -60,6 +60,8 @@ In your project, start a session and type:
 ```
 
 Catwalk creates a `.catwalk/` folder in the project. Commit it: its own `.gitignore` leaves out the per-session state, your own settings and the working conversations. To keep a conversation in git, save it with `:preserve`. Your first conversation is called `main`.
+
+catwalk mode is per session: a new session starts with it off, so type `/catwalk on` in each session you want it in. To run two conversations side by side, give each session its own: `/catwalk on design-review`.
 
 ## Open the view
 
@@ -121,7 +123,7 @@ Deletes the node.
 /catwalk off
 ```
 
-The graph stays in `.catwalk/`, and `/catwalk on` picks it up again.
+This turns it off in this session only. The graph stays in `.catwalk/`, and `/catwalk on` picks it up again.
 
 ## Next
 

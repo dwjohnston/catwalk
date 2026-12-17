@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
+Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmBgf5SUUj8Wem9yKS
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -46,11 +46,11 @@ Both run the same hooks and the same `/catwalk` command. Copilot support has bee
 ## Use
 
 ```text
-/catwalk on                      replies go into the conversation graph
+/catwalk on                      this session's replies go into the conversation graph
 /catwalk new design-review       start another conversation; /catwalk switch main to go back
 ```
 
-Then open `.catwalk/conversations/main/conversation.md` in a markdown preview. Steer with prefixes (`@n4 …`, `@n4.2= …`) and commands (`:dead n3`, `:stage n2 n5`, `:fold n1..n4`).
+catwalk mode is per session: each session starts off, and `/catwalk on [name]` binds it to a conversation. Then open `.catwalk/conversations/main/conversation.md` in a markdown preview. Steer with prefixes (`@n4 …`, `@n4.2= …`) and commands (`:dead n3`, `:stage n2 n5`, `:fold n1..n4`).
 
 ## Developing
 
