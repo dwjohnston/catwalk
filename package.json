@@ -1,6 +1,6 @@
 {
   "name": "catwalk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Hooks, a CLI and a skill for Claude Code and GitHub Copilot CLI.",
   "type": "module",
   "private": true,
