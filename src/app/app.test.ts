@@ -36,7 +36,7 @@ function setup() {
   const writeDraft = async (body: string) => fs.write(DRAFT, `${(await fs.read(DRAFT)) ?? ""}${body}`);
   const reviseDraft = async (body: string) => fs.write(DRAFT, `${((await fs.read(DRAFT)) ?? "").replace(/-->\n[\s\S]*$/, "-->\n")}${body}`);
   const stop = (input: Input = {}) => hook("Stop", input);
-  const graph = async () => JSON.parse((await fs.read(`${CONV}/graph.json`))!) as { focus: string | null; nodes: Record<string, { parent: string | null; rev: number; chat?: string }> };
+  const graph = async () => JSON.parse((await fs.read(`${CONV}/graph.json`))!) as { focus: string | null; nodes: Record<string, { parent: string | null; rev: number; chat?: string }>; pending?: { op: string; target: string; prompt: string } };
   const view = async () => (await fs.read(`${CONV}/conversation.md`))!;
   return { d, fs, modules, hook, prompt, writeDraft, reviseDraft, stop, graph, view };
 }
@@ -179,6 +179,20 @@ test("Copilot: /catwalk expanded into the skill still runs in the prompt hook, w
   expect(Object.keys((await t.graph()).nodes)).toEqual([]);
   // Quoting the skill inside a longer prompt doesn't run it.
   expect(await t.prompt(`look at this:\n${copilotSkill("off")}\nwhy?`, "copilot")).not.toMatchObject({ decision: "block" });
+});
+
+test("Copilot: a skill typed after a prefix still revises, with the typed text as the prompt", async () => {
+  const t = setup();
+  await runCatwalk(t.d, ["on"], ROOT);
+  await t.prompt("hello", "copilot");
+  await t.writeDraft("Hello.\n");
+  await t.hook("Stop", { stop_hook_active: false }, "copilot");
+  // Copilot CLI 1.0.128 puts the skill's text in front of `= /write-for-the-human shorter`
+  const typed = "= /write-for-the-human shorter";
+  await t.prompt(`The user explicitly invoked the "/write-for-the-human" skill. Follow its instructions now.\n\n<skill-context name="write-for-the-human">\nBase directory for this skill: /home/u/.copilot/skills/write-for-the-human\n\nWrite plainly.\n\n</skill-context>\n\n${typed}`, "copilot");
+  const g = await t.graph();
+  expect(Object.keys(g.nodes)).toEqual(["n1"]);
+  expect(g.pending).toMatchObject({ op: "revise", target: "n1", prompt: "/write-for-the-human shorter" });
 });
 
 test("Copilot: a settings change arrives with the next prompt, and a prompt gets its draft", async () => {
