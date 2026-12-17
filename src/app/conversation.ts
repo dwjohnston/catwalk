@@ -15,14 +15,15 @@
 // A turn in catwalk mode: a prompt prepares the draft, the agent writes it, and
 // the Stop hook takes it into the graph. Navigation commands run here too, with
 // no model turn.
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { writeDoc } from "../domain/document/document.ts";
 import * as G from "../domain/graph/graph.ts";
 import { route } from "../domain/graph/route.ts";
 import { parsePrompt } from "../domain/prompt/prompt.ts";
 import { document } from "../domain/view/view.ts";
 import { type Deps, hash } from "./deps.ts";
-import { catwalkDir, ensureDir, readState, writeJson } from "./state.ts";
+import { configPath, readConfig } from "./config.ts";
+import { DIR, catwalkDir, ensureDir, readState, writeJson } from "./state.ts";
 
 /** A long chat reply is kept on the node, so nothing said only in chat is lost. */
 const CHAT_KEEP_CHARS = 400;
@@ -158,7 +159,9 @@ export const HELP = `in catwalk mode, start a prompt with:
 commands (no model turn; addresses n4, n4.2, ranges n1..n5, sets n1 n3):
   :dead <set>  :alive <set>  :delete [--force] <range|set>  :splice <range|set>
   :squash <range>  :extract <sections> @<node>  :fold <range|set>  :unfold <range|set>
-  :stage [up to 3 nodes]  :stay [node|section]  :unstay  :end  :active <node>  :map`;
+  :stage [up to 3 nodes]  :stay [node|section]  :unstay  :end  :active <node>  :map
+  :snapshot [name] [location]   copy the conversation as it is now, for debugging (never overwrites)
+  :preserve [name] [location]   keep the conversation: saving again updates the same copy`;
 
 function turnContext(root: string, c: Conv): string {
   const pend = c.g.pending!;
@@ -180,6 +183,12 @@ export async function onPrompt(d: Deps, root: string, prompt: string): Promise<P
   const parsed = parsePrompt(prompt);
   const at = d.clock.nowIso();
   const view = relative(root, c.p.view);
+
+  if (parsed.kind === "command" && (parsed.name === "snapshot" || parsed.name === "preserve")) {
+    done();
+    const r = await (parsed.name === "snapshot" ? snapshot : preserve)(d, root, c, parsed.args);
+    return { block: `catwalk: ${r.ok ? "" : REFUSED}${r.msg}\nView: ${view}` };
+  }
 
   if (parsed.kind === "command") {
     const r = runCommand(c, parsed.name, parsed.args, at);
@@ -269,4 +278,78 @@ export async function status(d: Deps, root: string): Promise<string[]> {
   if (g.staged.length) lines.push(`  on stage      ${g.staged.join(", ")}`);
   lines.push(`  view          ${relative(root, c.p.view)}`);
   return lines;
+}
+
+// ---------------------------------------------------------------------------
+// :snapshot
+// ---------------------------------------------------------------------------
+
+/** `2026-12-11T10:32:05.123Z` → `2026-12-11-1032`: sortable, and safe in a path. */
+export const stamp = (iso: string) => iso.slice(0, 16).replace("T", "-").replace(":", "");
+
+/** The conversation's files, absolute. */
+function convFiles(c: Conv): string[] {
+  return [c.p.graph, c.p.view, c.p.events, c.p.prompt, ...Object.keys(c.g.nodes).map((id) => join(c.p.nodes, `${id}.md`))];
+}
+
+const usableName = (name: string) => /^[\w.-]+$/.test(name) && !name.startsWith(".");
+
+/** The folder a copy goes in: `<where ?? the config's dir ?? .catwalk/<fallback>>/<name>`. */
+async function copyDest(d: Deps, root: string, name: string, where: string | undefined, key: "snapshotDir" | "preserveDir", fallback: string): Promise<G.Outcome & { dest?: string }> {
+  if (!usableName(name)) return { ok: false, msg: `"${name}" isn't a usable name: use letters, digits, "-", "_" and ".".` };
+  try {
+    const base = where ?? (await readConfig(d, root))[key] ?? join(DIR, fallback);
+    return { ok: true, msg: "", dest: resolve(root, base, name) };
+  } catch (e) {
+    return { ok: false, msg: `couldn't load ${relative(root, configPath(root))}: ${(e as Error).message}` };
+  }
+}
+
+async function copyConv(d: Deps, c: Conv, dest: string): Promise<void> {
+  for (const f of convFiles(c)) {
+    const text = await d.fs.read(f);
+    if (text !== undefined) await d.fs.write(join(dest, relative(c.p.dir, f)), text);
+  }
+}
+
+/**
+ * `:snapshot [name] [location]`: copy the conversation's files, as they are now,
+ * into `<location>/<name>/`. The name defaults to `<conversation>-<date>-<time>`;
+ * the location to the config's `snapshotDir`, then `.catwalk/snapshots`. Never
+ * overwrites: each snapshot is a fixed moment, for debugging the layout.
+ */
+export async function snapshot(d: Deps, root: string, c: Conv, args: string[]): Promise<G.Outcome> {
+  if (args.length > 2) return { ok: false, msg: "usage: :snapshot [name] [location]" };
+  const [given, where] = args;
+  const to = await copyDest(d, root, given ?? `${c.g.name}-${stamp(d.clock.nowIso())}`, where, "snapshotDir", "snapshots");
+  if (!to.dest) return to;
+  if (await d.fs.exists(join(to.dest, "graph.json"))) return { ok: false, msg: `${relative(root, to.dest)} already exists. Give the snapshot another name.` };
+  await copyConv(d, c, to.dest);
+  return { ok: true, msg: `snapshot of "${c.g.name}" saved to ${relative(root, to.dest)}` };
+}
+
+/**
+ * `:preserve [name] [location]`: keep the conversation, as it is now, in
+ * `<location>/<name>/`. The name defaults to the conversation's; the location to
+ * the config's `preserveDir`, then `.catwalk/preserved`. Saving again overwrites
+ * the same folder, so git, not new folders, keeps the versions. Reply files of
+ * nodes that have gone since the last save are removed.
+ */
+export async function preserve(d: Deps, root: string, c: Conv, args: string[]): Promise<G.Outcome> {
+  if (args.length > 2) return { ok: false, msg: "usage: :preserve [name] [location]" };
+  const [given, where] = args;
+  const to = await copyDest(d, root, given ?? c.g.name, where, "preserveDir", "preserved");
+  if (!to.dest) return to;
+  const old = await d.fs.read(join(to.dest, "graph.json"));
+  if (old !== undefined) {
+    let ids: string[] = [];
+    try {
+      ids = Object.keys((JSON.parse(old) as G.Graph).nodes ?? {});
+    } catch {
+      /* not a graph we can read: overwrite what we write, leave the rest */
+    }
+    for (const id of ids) if (!c.g.nodes[id]) await d.fs.remove(join(to.dest, "nodes", `${id}.md`));
+  }
+  await copyConv(d, c, to.dest);
+  return { ok: true, msg: `"${c.g.name}" preserved in ${relative(root, to.dest)}${old === undefined ? "" : " (updated)"}` };
 }

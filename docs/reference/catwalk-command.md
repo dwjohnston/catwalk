@@ -24,10 +24,6 @@ Humans: add your notes here
 
 ## Modes {#modes}
 
-### Commit mode {#commit}
+A mode changes how the agent works in every turn. `/catwalk set <mode> off` turns one off.
 
-| Command                      | Does                                          |
-| ---------------------------- | --------------------------------------------- |
-| `/catwalk set commit never`  | Stops the agent from committing.              |
-| `/catwalk set commit always` | Makes the agent commit before it ends a turn. |
-| `/catwalk set commit off`    | Neither. This is the default.                 |
+Catwalk has no modes yet. Commit mode was removed in 0.3.0.

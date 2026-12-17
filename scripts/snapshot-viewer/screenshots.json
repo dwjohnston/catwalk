@@ -1,0 +1,9 @@
+{
+  "needs-l-shape": [
+    {
+      "width": 1440,
+      "height": 900,
+      "scroll": 800
+    }
+  ]
+}

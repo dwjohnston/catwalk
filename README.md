@@ -47,7 +47,6 @@ Both run the same hooks and the same `/catwalk` command. Copilot support has bee
 
 ```text
 /catwalk on                      replies go into the conversation graph
-/catwalk set commit never        or always, or off
 /catwalk new design-review       start another conversation; /catwalk switch main to go back
 ```
 

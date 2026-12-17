@@ -23,7 +23,6 @@
 // install everywhere.
 import { resolve, sep } from "node:path";
 import { colourMessage } from "../domain/ansi.ts";
-import { commitAlwaysBlock, commitNeverDeny } from "./commit.ts";
 import { runCatwalk } from "./commands.ts";
 import * as conv from "./conversation.ts";
 import { type Deps, hash } from "./deps.ts";
@@ -57,7 +56,7 @@ const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit", "crea
 const SHELL_TOOLS = new Set(["Bash", "bash", "shell"]);
 const filePathOf = (ti: Input) => ti.file_path ?? ti.filePath ?? ti.path ?? ti.notebook_path;
 
-const settingsKey = (s: State) => hash({ on: s.on, commit: s.commit ?? null, conversation: s.conversation, prompt: s.prompt ?? null, conversationPrompt: s.conversationPrompt ?? null });
+const settingsKey = (s: State) => hash({ on: s.on, modes: s.modes ?? null, conversation: s.conversation, prompt: s.prompt ?? null, conversationPrompt: s.conversationPrompt ?? null });
 
 function changedNotice(s: State, cli: string): string {
   const text = instructions(s, cli);
@@ -113,8 +112,6 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
         parts.push(changedNotice(state, cli));
         session.injected = settingsKey(state);
       }
-      session.touched = [];
-      session.commitNagged = false;
       await writeSession(d, root, sid, session);
       if (state.on) {
         const r = await conv.onPrompt(d, root, prompt);
@@ -147,18 +144,11 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
         if (cmd.includes(`${DIR}/`) && writes && !(draft && cmd.includes("draft.md") && !/\brm\b/.test(cmd))) {
           return { deny: `${DIR}/ is managed by catwalk. ${draft ? `Write your reply with your file-writing tool to ${draft}.` : "Use /catwalk."}` };
         }
-        if (state.commit === "never") {
-          const reason = commitNeverDeny(cmd);
-          if (reason) return { deny: reason };
-        }
       }
       return {};
     }
 
     case "PostToolUse": {
-      const tool = String(field(input, "tool_name") ?? "");
-      const fp = filePathOf(toolInput(input));
-      if (WRITE_TOOLS.has(tool) && fp) session.touched.push(resolve(here, String(fp)));
       // A change usually arrives with the next prompt. One made from a shell
       // mid-turn (the skill runs the command for a plain-words request) arrives
       // with the next tool call.
@@ -178,13 +168,6 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
         const said = String(field(input, "last_assistant_message") ?? "") || (await lastAssistantText(d.fs, field(input, "transcript_path")));
         const r = await conv.onStop(d, root, said, active);
         if (r.block) reasons.push(r.block);
-      }
-      if (state.commit === "always" && !session.commitNagged) {
-        const reason = await commitAlwaysBlock(d, session.touched.filter((f) => !f.split(sep).includes(DIR)));
-        if (reason) {
-          reasons.push(reason);
-          session.commitNagged = true;
-        }
       }
       const block = reasons.join("\n\n");
       session.sentBack = block || undefined;

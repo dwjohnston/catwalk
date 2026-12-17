@@ -1,0 +1,6 @@
+# Each agent session's own state, changed on every turn: not worth committing.
+sessions/
+# Which conversation is current, and whether catwalk mode is on: per person.
+state.json
+# Working conversations. Keep one with :preserve, which copies it to preserved/.
+conversations/

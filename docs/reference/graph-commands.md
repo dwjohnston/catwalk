@@ -110,3 +110,29 @@ A prompt that starts with `:` is a command. It runs in the hook, with no model t
 | `:end`            |                                             | Moves the focus to the end of the active branch.                                                                                 |                                   |
 | `:active`         | a node                                      | Makes the branch through that node active.                                                                                       |                                   |
 | `:map`            |                                             | Prints the graph as an outline.                                                                                                  |                                   |
+| `:snapshot`       | an optional name, then an optional location | Copies the whole conversation, as it is now, into `<location>/<name>/`. See [Snapshots](#snapshots).                             | No                                |
+| `:preserve`       | an optional name, then an optional location | Keeps the conversation in `<location>/<name>/`; saving again updates the same copy. See [Preserving](#preserving).              | No                                |
+
+## Snapshots
+
+`:snapshot [name] [location]` copies the conversation's files as they are now: the graph, the view, each reply, the events log and the conversation's `prompt.md`. The conversation carries on as before.
+
+- The name defaults to the conversation's name and the time, like `main-2026-12-11-1032`.
+- The location defaults to `snapshotDir` in `.catwalk/catwalk.config.ts`, then to `.catwalk/snapshots`. It's relative to the project root.
+- A snapshot never overwrites: if `<location>/<name>/` exists, catwalk refuses.
+
+Snapshots are for debugging: the snapshot viewer (`bun run snapshots`) shows them, and the layout screenshots are taken from them. To keep a conversation for its own sake, use `:preserve`.
+
+## Preserving
+
+`:preserve [name] [location]` keeps the conversation's files, as they are now, like `:snapshot`. The difference is that saving again updates the same copy, so you can preserve a conversation as it grows and let git keep its history.
+
+- The name defaults to the conversation's name, like `main`.
+- The location defaults to `preserveDir` in `.catwalk/catwalk.config.ts`, then to `.catwalk/preserved`.
+- Saving again overwrites the copy, and removes reply files for nodes deleted since.
+- Preserved conversations aren't snapshots: the layout screenshots don't include them.
+
+```ts
+// .catwalk/catwalk.config.ts
+export default { snapshotDir: ".catwalk/snapshots", preserveDir: "docs/conversations" };
+```

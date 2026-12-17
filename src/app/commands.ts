@@ -17,14 +17,13 @@
 import { relative } from "node:path";
 import * as conv from "./conversation.ts";
 import type { Deps } from "./deps.ts";
-import { type CommitAxis, findRoot, promptPath, readState, writeState } from "./state.ts";
+import { MODES } from "./instructions.ts";
+import { findRoot, promptPath, readState, writeState } from "./state.ts";
 
 export const USAGE = `/catwalk                         help and info
 /catwalk on                      turn catwalk mode on: replies go into a conversation graph
 /catwalk off                     turn catwalk mode off
-/catwalk set commit never        deny git commit, push, merge, rebase, cherry-pick, revert, am, tag
-/catwalk set commit always       don't end a turn while a file edited this turn is uncommitted
-/catwalk set commit off          neither
+/catwalk set <mode> <value|off> set a mode (none yet)
 /catwalk new <conversation>      start a new conversation
 /catwalk switch <conversation>   switch to another conversation`;
 
@@ -32,7 +31,7 @@ const NAME = /^[\w.-]{1,64}$/;
 
 async function info(d: Deps, root: string): Promise<string> {
   const s = await readState(d, root);
-  const lines = [`catwalk · ${root}`, `  catwalk mode  ${s.on ? "on" : "off"}`, `  commit        ${s.commit ?? "off"}`, `  prompt        ${relative(root, promptPath(root))}`];
+  const lines = [`catwalk · ${root}`, `  catwalk mode  ${s.on ? "on" : "off"}`, ...Object.keys(MODES).map((m) => `  ${m.padEnd(12)}  ${s.modes?.[m] ?? "off"}`), `  prompt        ${relative(root, promptPath(root))}`];
   if (s.on) lines.push(...(await conv.status(d, root)));
   return [...lines, "", USAGE, "", conv.HELP].join("\n");
 }
@@ -69,13 +68,16 @@ export async function runCatwalk(d: Deps, argv: string[], start: string): Promis
       await writeState(d, root, { ...s, on: false });
       return done("catwalk mode off.");
     case "set": {
-      if (a !== "commit" || !b || more.length) return fail(`usage: /catwalk set commit never|always|off`);
-      if (b !== "never" && b !== "always" && b !== "off") return fail(`commit has no value "${b}": use never, always or off`);
-      const next = { ...s };
-      if (b === "off") delete next.commit;
-      else next.commit = b as CommitAxis;
-      await writeState(d, root, next);
-      return done(`commit → ${b}`);
+      const names = Object.keys(MODES);
+      if (!a || !b || more.length) return fail(`usage: /catwalk set <mode> <value|off>${names.length ? `; modes: ${names.join(", ")}` : ""}`);
+      const values = MODES[a];
+      if (!values) return fail(names.length ? `there's no mode "${a}": use ${names.join(", ")}` : `there's no mode "${a}": catwalk has no modes yet`);
+      if (b !== "off" && !(b in values)) return fail(`${a} has no value "${b}": use ${[...Object.keys(values), "off"].join(", ")}`);
+      const modes = { ...s.modes };
+      if (b === "off") delete modes[a];
+      else modes[a] = b;
+      await writeState(d, root, { ...s, modes });
+      return done(`${a} → ${b}`);
     }
     case "new":
     case "switch": {
