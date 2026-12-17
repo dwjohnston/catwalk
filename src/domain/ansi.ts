@@ -13,21 +13,24 @@
 const MAGENTA = "\x1b[35m";
 /** A grey a shade lighter than the host's dim text (256-colour 250). */
 const GREY = "\x1b[38;5;250m";
+const RED = "\x1b[31m";
 const RESET = "\x1b[0m";
 
 /**
  * Colour a message for a terminal: each line light grey, with a leading
  * `catwalk:` in magenta. Each line is reset at its end, so no colour leaks.
+ * An error shows the message after `catwalk:` in red; later lines stay grey.
  */
-export function colourMessage(text: string): string {
+export function colourMessage(text: string, opts: { error?: boolean } = {}): string {
   return text
     .split("\n")
-    .map((line) => {
+    .map((line, i) => {
       if (!line) return line;
       const m = /^catwalk:/.exec(line);
       const head = m ? `${MAGENTA}catwalk:${RESET}` : "";
       const rest = m ? line.slice(m[0].length) : line;
-      return `${head}${rest ? `${GREY}${rest}${RESET}` : ""}`;
+      const colour = opts.error && i === 0 ? RED : GREY;
+      return `${head}${rest ? `${colour}${rest}${RESET}` : ""}`;
     })
     .join("\n");
 }

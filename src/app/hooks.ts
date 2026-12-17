@@ -70,7 +70,7 @@ function changedNotice(s: State, cli: string): string {
 const changed = (session: Session, s: State, cli: string) => session.injected !== undefined || instructions(s, cli) !== "";
 
 /** What a hook decided, before it is shaped for a host. */
-export type Result = { context?: string; deny?: string; block?: string };
+export type Result = { context?: string; deny?: string; block?: string; error?: boolean };
 
 const CATWALK_CMD = /^\s*\/catwalk(?:\s+([\s\S]*))?$/;
 // Copilot CLI expands a typed `/catwalk on` into the skill's text before the
@@ -92,7 +92,10 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
   // `/catwalk on` may create it.
   if (event === "UserPromptSubmit") {
     const args = typedCatwalk(String(field(input, "prompt") ?? ""));
-    if (args) return { block: (await runCatwalk(d, args, start, sid)).out };
+    if (args) {
+      const r = await runCatwalk(d, args, start, sid);
+      return { block: r.out, error: !r.ok };
+    }
   }
 
   const root = await findRoot(d, start);
@@ -205,7 +208,7 @@ export function format(event: string, r: Result, host: Host): Output {
     // A blocked prompt in Claude Code: show the reason, coloured and after a blank
     // line, without echoing the prompt back.
     return event === "UserPromptSubmit" && host === "claude"
-      ? { decision: "block", reason: `\n${colourMessage(r.block)}`, suppressOriginalPrompt: true }
+      ? { decision: "block", reason: `\n${colourMessage(r.block, { error: r.error })}`, suppressOriginalPrompt: true }
       : { decision: "block", reason: r.block };
   }
   if (r.context) {

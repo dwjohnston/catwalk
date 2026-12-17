@@ -17,3 +17,9 @@ test("injected context gets a header naming the event and a quote bar on each li
       "\x1b[2;35m│\x1b[0m \x1b[38;5;250ma\x1b[0m\n\x1b[2;35m│\x1b[0m\n\x1b[2;35m│\x1b[0m \x1b[38;5;250mb\x1b[0m",
   );
 });
+
+test("an error's message is red after the magenta catwalk:, later lines grey", () => {
+  expect(colourMessage('catwalk: unknown command "def"\n\nusage', { error: true })).toBe(
+    '\x1b[35mcatwalk:\x1b[0m\x1b[31m unknown command "def"\x1b[0m\n\n\x1b[38;5;250musage\x1b[0m',
+  );
+});
