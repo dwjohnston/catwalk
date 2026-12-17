@@ -111,6 +111,7 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
       session.injected = settingsKey(state);
       // The SessionStart context carries the focused branch.
       session.history = state.on ? state.conversation : undefined;
+      session.sent = state.on ? await conv.focusedBranch(d, root, state.conversation) : undefined;
       await writeSession(d, root, sid, session);
       return text ? { context: text } : {};
     }
@@ -135,11 +136,14 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
       if (state.on) {
         const r = await conv.onPrompt(d, root, state.conversation, prompt);
         if (r.block) return { block: r.block };
-        // A session's first turn in this conversation: catch it up on the branch.
-        if (r.context && state.injectHistory && session.history !== state.conversation) {
-          const history = await conv.pendingHistory(d, root, state.conversation);
-          if (history) parts.push(history);
+        // Catch the session up on any replies above this one it hasn't seen:
+        // all of them on its first turn here, or those on a branch it moved to.
+        if (r.context && state.injectHistory) {
+          const sent = session.history === state.conversation ? (session.sent ?? []) : [];
+          const history = await conv.pendingHistory(d, root, state.conversation, sent);
+          if (history.text) parts.push(history.text);
           session.history = state.conversation;
+          session.sent = history.seen;
           await writeSession(d, root, sid, session);
         }
         if (r.context) parts.push(r.context);

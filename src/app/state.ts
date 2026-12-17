@@ -62,8 +62,10 @@ export type Session = {
   seen?: string;
   /** Hash of the settings last injected into this session. */
   injected?: string;
-  /** The conversation whose branch this session has already been given. Cleared when a session starts. */
+  /** The conversation whose replies this session has already been given. Cleared when a session starts. */
   history?: string;
+  /** The replies in `history` this session has seen: sent to it, or written by it. */
+  sent?: string[];
   /**
    * The reason the Stop hook last gave for sending the agent back. Copilot CLI
    * passes it back in as the next prompt; that prompt continues the turn.

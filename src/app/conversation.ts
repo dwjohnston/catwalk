@@ -279,17 +279,29 @@ export async function sessionContext(d: Deps, root: string, name: string): Promi
   return lines.join("\n");
 }
 
-/**
- * The branch above the reply being written, for a session that hasn't seen it:
- * up to the parent of a new reply, or up to the node being revised.
- */
-export async function pendingHistory(d: Deps, root: string, name: string): Promise<string> {
+/** The replies on the focused branch, which `sessionContext` sends. */
+export async function focusedBranch(d: Deps, root: string, name: string): Promise<string[]> {
   const { g } = await openConv(d, root, name);
-  if (!g.pending) return "";
+  return G.lineage(g, g.focus ? G.nodeOf(g.focus) : null);
+}
+
+/**
+ * The branch above the reply being written, less the replies the session has
+ * already seen: up to the parent of a new reply, or up to the node being
+ * revised. `seen` is every reply the session has seen once this turn's are added.
+ */
+export async function pendingHistory(d: Deps, root: string, name: string, sent: readonly string[]): Promise<{ text: string; seen: string[] }> {
+  const { g } = await openConv(d, root, name);
+  if (!g.pending) return { text: "", seen: [...sent] };
   const id = G.nodeOf(g.pending.target);
   const upTo = g.pending.op === "new" ? (g.nodes[id]?.parent ?? null) : id;
-  const branch = upTo ? G.branchTranscript(g, upTo) : "";
-  return branch ? `The conversation so far on this branch, from the first reply to ${upTo} (inject-history is on):\n\n${branch}` : "";
+  const seen = [...new Set([...sent, ...G.lineage(g, upTo), id])];
+  const branch = upTo ? G.branchTranscript(g, upTo, sent) : "";
+  if (!branch) return { text: "", seen };
+  const intro = sent.length
+    ? `Earlier replies on this branch you haven't been given yet, up to ${upTo} (inject-history is on):`
+    : `The conversation so far on this branch, from the first reply to ${upTo} (inject-history is on):`;
+  return { text: `${intro}\n\n${branch}`, seen };
 }
 
 /** For the user: where the conversation is. */
