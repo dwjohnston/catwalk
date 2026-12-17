@@ -44,6 +44,12 @@ Deleting deletes nodes completely. Splicing allows deleting in between nodes and
 
 `:stay` mode allows you to stay on a single node, with all prompts revising that node. Helpful for when that node represents a spec or a todo list that you're iterating on.
 
+### Node instructions
+
+A node can carry an instruction that says what it's for: a todo list, a mermaid diagram, a Q&A log. Set it with `:instruct n4 a todo list: one checkbox per item`, and the agent is told it every time it writes or revises n4, so the prompts that follow can stay short (`= add eggs`). It pairs well with `:stay`.
+
+An instruction belongs to its node only. Replies under n4 don't get it.
+
 ### Stage
 
 Staging nodes moves them to a special section at the bottom of the document.
@@ -107,6 +113,8 @@ A prompt that starts with `:` is a command. It runs in the hook, with no model t
 | `:stage`          | a set of up to 3, or nothing                | Puts the nodes on stage, side by side at full size below the graph, or clears it.                                                | No                                |
 | `:stay`           | a node or section, or nothing for the focus | Every prompt revises it, until `:unstay`.                                                                                        | Yes                               |
 | `:unstay`         |                                             | Ends the stay.                                                                                                                   |                                   |
+| `:instruct`       | a node and text, or either, or nothing      | Sets what the node is for. Without text it shows the instruction. Without a node it uses the focus.                              | No: use the node                  |
+| `:uninstruct`     | a node, or nothing for the focus            | Clears the node's instruction.                                                                                                   | No                                |
 | `:end`            |                                             | Moves the focus to the end of the active branch.                                                                                 |                                   |
 | `:active`         | a node                                      | Makes the branch through that node active.                                                                                       |                                   |
 | `:map`            |                                             | Prints the graph as an outline.                                                                                                  |                                   |

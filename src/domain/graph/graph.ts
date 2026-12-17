@@ -33,6 +33,8 @@ export type Node = {
   folded?: boolean;
   /** A chat reply kept because it never reached the draft. */
   chat?: string;
+  /** What this node is for (a todo list, a diagram, Q&A), given to the agent whenever it writes the node. */
+  instruction?: string;
 };
 
 /** A node deleted by the last command, drawn once as a ghost. */
@@ -116,7 +118,8 @@ export function branchTranscript(g: Graph, id: string | null): string {
     .filter((n): n is Node => !!n)
     .map((n) => {
       const reply = (writeDoc(n.doc).trim() || n.chat?.trim()) ?? "";
-      return [`<catwalk-node id="${n.id}">`, "<prompt>", n.prompt.trim(), "</prompt>", "<reply>", reply || "(no reply)", "</reply>", "</catwalk-node>"].join("\n");
+      const instruction = n.instruction ? ["<instruction>", n.instruction, "</instruction>"] : [];
+      return [`<catwalk-node id="${n.id}">`, ...instruction, "<prompt>", n.prompt.trim(), "</prompt>", "<reply>", reply || "(no reply)", "</reply>", "</catwalk-node>"].join("\n");
     })
     .join("\n\n");
 }
@@ -473,6 +476,37 @@ export function unstay(g: Graph): Outcome {
   return ok(`no longer staying on ${was}. Prompts use the prefixes again.`);
 }
 
+/**
+ * `:instruct [node] [text]`: says what a node is for, e.g. "a todo list: one
+ * checkbox per item". The agent gets it every time it writes or revises that
+ * node, so the prompts can stay short. Without text it shows the instruction;
+ * without a node it uses the focus.
+ */
+export function instruct(g: Graph, args: string[]): Outcome {
+  const a = args.length ? parseAddress(args[0]!) : undefined;
+  const id = a ? a.node : g.focus ? nodeOf(g.focus) : undefined;
+  if (a && isSection(a)) return no(`an instruction goes on a node, not a section: use :instruct ${a.node} …`);
+  if (!id) return no("there's no focus. Use :instruct <node> <text>, e.g. :instruct n4 a todo list: one checkbox per item.");
+  const n = g.nodes[id];
+  if (!n) return no(`there is no ${id}.`);
+  const text = (a ? args.slice(1) : args).join(" ").trim();
+  if (!text) return ok(n.instruction ? `${id}'s instruction: ${n.instruction}` : `${id} has no instruction. Set one with :instruct ${id} <text>.`);
+  n.instruction = text;
+  return ok(`${id}'s instruction is now: ${text}`);
+}
+
+export function uninstruct(g: Graph, args: string[]): Outcome {
+  const a = args.length === 1 ? parseAddress(args[0]!) : undefined;
+  if (args.length && (!a || isSection(a))) return no("usage: :uninstruct [node], e.g. :uninstruct n4. Bare :uninstruct clears the focus's.");
+  const id = a ? a.node : g.focus ? nodeOf(g.focus) : undefined;
+  if (!id) return no("there's no focus. Use :uninstruct <node>.");
+  const n = g.nodes[id];
+  if (!n) return no(`there is no ${id}.`);
+  if (!n.instruction) return ok(`${id} has no instruction.`);
+  delete n.instruction;
+  return ok(`${id}'s instruction is cleared.`);
+}
+
 /** From a node, follow the newest living reply down to a leaf. */
 export function branchEnd(g: Graph, from: string): string {
   let x = from;
@@ -508,6 +542,7 @@ export function map(g: Graph): string {
       n.dead ? "✕ dead" : "",
       n.folded ? `▸ folded, ${descendants(g, id).length} below` : "",
       g.staged.includes(id) ? "◆ staged" : "",
+      n.instruction ? `✎ ${n.instruction}` : "",
     ].filter(Boolean);
     lines.push(`${"  ".repeat(depth)}${onBranch.has(id) ? "│" : "·"} ${id} ${title(n)}${marks.length ? `  [${marks.join(", ")}]` : ""}`);
     if (!n.folded && !n.dead) children(g, id).forEach((c) => go(c.id, depth + 1));

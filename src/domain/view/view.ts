@@ -133,6 +133,8 @@ export const HELP = [
   "| `:stage [up to 3 nodes]` | Put nodes on stage, below the graph. With none, clear the stage. |",
   "| `:stay [node\\|section]` | Revise it with every prompt, until `:unstay`. Bare `:stay` stays on the focus. |",
   "| `:unstay` | End the stay. |",
+  "| `:instruct [node] [text]` | Say what a node is for (a todo list, a diagram, Q&A). The agent follows it whenever it writes or revises that node. Without text it shows the instruction. Bare: the focus. |",
+  "| `:uninstruct [node]` | Clear a node's instruction. |",
   "| `:end` | End the active branch. |",
   "| `:active <node>` | Make the branch through `<node>` the active one. |",
   "| `:map` | Print the graph as text. |",

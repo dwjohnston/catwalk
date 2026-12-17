@@ -56,7 +56,7 @@ export async function saveConv(d: Deps, root: string, c: Conv, event?: Record<st
   if (!(await d.fs.exists(c.p.prompt))) await d.fs.write(c.p.prompt, "");
   for (const n of Object.values(c.g.nodes)) {
     if (c.g.pending?.target === n.id && c.g.pending.op === "new") continue;
-    await d.fs.write(join(c.p.nodes, `${n.id}.md`), `<!-- ${n.id} · prompt: ${n.prompt.split("\n")[0]} -->\n${writeDoc(n.doc)}\n`);
+    await d.fs.write(join(c.p.nodes, `${n.id}.md`), `<!-- ${n.id} · prompt: ${n.prompt.split("\n")[0]}${n.instruction ? ` · instruction: ${n.instruction}` : ""} -->\n${writeDoc(n.doc)}\n`);
   }
   for (const x of c.g.ghosts) if (!c.g.nodes[x.id]) await d.fs.remove(join(c.p.nodes, `${x.id}.md`));
   await d.fs.write(c.p.view, document(c.g));
@@ -78,6 +78,7 @@ function header(g: G.Graph, root: string, p: ReturnType<typeof paths>): string {
   const branch = G.lineage(g, G.nodeOf(t)).reverse().join(" › ");
   return [
     `<!-- catwalk: ${task}`,
+    ...(instruction(g, t) ?? []),
     `Branch, first reply to this one: ${branch}. Replies on it are in ${relative(root, p.nodes)}/<id>.md.`,
     "Write your whole reply below this comment. It replaces what's here when your turn ends.",
     "-->",
@@ -144,6 +145,8 @@ function runCommand(c: Conv, name: string, args: string[], at: string): G.Outcom
     case "stage": return G.stage(g, args);
     case "stay": return G.stay(g, args);
     case "unstay": return G.unstay(g);
+    case "instruct": return G.instruct(g, args);
+    case "uninstruct": return G.uninstruct(g, args);
     case "end": return G.end(g);
     case "active": return G.active(g, args);
     case "map": return { ok: true, msg: `\n${G.map(g)}` };
@@ -160,7 +163,15 @@ commands (no model turn; addresses n4, n4.2, ranges n1..n5, sets n1 n3):
   :squash <range>  :extract <sections> @<node>  :fold <range|set>  :unfold <range|set>
   :stage [up to 3 nodes]  :stay [node|section]  :unstay  :end  :active <node>  :map
   :snapshot [name] [location]   copy the conversation as it is now, for debugging (never overwrites)
-  :preserve [name] [location]   keep the conversation: saving again updates the same copy`;
+  :preserve [name] [location]   keep the conversation: saving again updates the same copy
+  :instruct [node] [text]  :uninstruct [node]   what a node is for, e.g. a todo list`;
+
+/** The user's instruction for the node being written, as lines for the agent. */
+function instruction(g: G.Graph, target: string): string[] | undefined {
+  const id = G.nodeOf(target);
+  const text = g.nodes[id]?.instruction;
+  return text ? [`What ${id} is for, set by the user with :instruct (follow it in this reply):`, text] : undefined;
+}
 
 function turnContext(root: string, c: Conv): string {
   const pend = c.g.pending!;
@@ -170,6 +181,7 @@ function turnContext(root: string, c: Conv): string {
     pend.op === "new"
       ? `This is a new reply, ${pend.target}, under ${c.g.nodes[pend.target]!.parent ?? "nothing (the first reply)"}.`
       : `This is a revision of ${pend.target}. The draft holds its current text.`,
+    ...(instruction(c.g, pend.target) ?? []),
     `Branch: ${G.lineage(c.g, G.nodeOf(pend.target)).reverse().join(" › ")}. Earlier replies are in ${relative(root, c.p.nodes)}/<id>.md.`,
     "</catwalk-conversation>",
   ].join("\n");
