@@ -44,19 +44,26 @@ Deleting deletes nodes completely. Splicing allows deleting in between nodes and
 
 `:stay` mode allows you to stay on a single node, with all prompts revising that node. Helpful for when that node represents a spec or a todo list that you're iterating on.
 
-`:stay` and `:instruct` read like prompts. A bare prompt writes a new reply, so a bare `:stay` stays on the next new reply: once it's written, every prompt revises it. `=` means the focus, so `=:stay` stays on the focused node. `:stay n4` stays on n4.
+`:stay` and `:instruct` read like prompts. A bare prompt makes a new node, so a bare `:stay` makes a new empty node under the focus and stays on it: the next prompt fills it, and every prompt after revises it. `=` means the focus, so `=:stay` stays on the focused node. `:stay n4` stays on n4.
 
 ### Node instructions
 
 A node can carry an instruction that says what it's for: a todo list, a mermaid diagram, a Q&A log. Set it with `:instruct n4 a todo list: one checkbox per item`, and the agent is told it every time it writes or revises n4, so the prompts that follow can stay short (`= add eggs`).
 
-Like `:stay`, it reads like a prompt. `:instruct <text>` sets the instruction for the next new reply, and `=:instruct <text>` sets it on the focus. While staying, a bare `:instruct` goes to the stayed node, since that's what a prompt would revise. To start a todo list you keep revising:
+Like `:stay`, it reads like a prompt. `:instruct <text>` makes a new empty node under the focus with that instruction, and focuses it. Fill it with `= <prompt>`: a plain prompt makes a reply under it, as usual. `=:instruct <text>` sets the focus's instruction. While staying, a bare `:instruct` goes on the stayed node, since that's what a prompt would revise.
 
 ```text
-:stay
-:instruct a todo list: one checkbox per item
-shopping for the cake
-add eggs
+:instruct a todo list: one checkbox per item     makes n30, empty
+= fish, chicken, chips                           fills n30
+```
+
+Or, to keep revising it with plain prompts:
+
+```text
+:stay                                            makes n30, empty, and stays on it
+:instruct a todo list: one checkbox per item     goes on n30
+fish, chicken, chips                             fills n30
+add eggs                                         revises n30
 ```
 
 An instruction belongs to its node only. Replies under n4 don't get it.
@@ -122,10 +129,10 @@ A prompt that starts with `:` is a command. It runs in the hook, with no model t
 | `:squash`         | a range                                     | Squashes the nodes into the top one.                                                                                             | Yes: merges them into one section |
 | `:extract`        | sections of one node, then `@<node>`        | Moves the sections into a new node under `<node>`.                                                                               | Sections only                     |
 | `:stage`          | a set of up to 3, or nothing                | Puts the nodes on stage, side by side at full size below the graph, or clears it.                                                | No                                |
-| `:stay`           | a node or section, or nothing for the next new reply (`=:stay`: the focus) | Every prompt revises it, until `:unstay`.                                                                     | Yes                               |
-| `:unstay`         |                                             | Ends the stay, or cancels a bare `:stay`.                                                                                        |                                   |
-| `:instruct`       | a node and text, or either, or nothing      | Sets what the node is for. Without text it shows the instruction. Without a node it means the next new reply, or the stayed node while staying; `=:instruct` means the focus. | No: use the node                  |
-| `:uninstruct`     | a node, or nothing for the next new reply (`=:uninstruct`: the focus) | Clears the instruction.                                                                                      | No                                |
+| `:stay`           | a node or section, or nothing for a new empty node (`=:stay`: the focus) | Every prompt revises it, until `:unstay`.                                                                     | Yes                               |
+| `:unstay`         |                                             | Ends the stay.                                                                                        |                                   |
+| `:instruct`       | a node and text, or either, or nothing      | Sets what the node is for. Without text it shows the instruction. Without a node, it makes a new empty node with the text, or sets the stayed node's while staying; `=:instruct` means the focus. | No: use the node                  |
+| `:uninstruct`     | a node, or nothing for the focus (the stayed node while staying) | Clears the instruction.                                                                                      | No                                |
 | `:end`            |                                             | Moves the focus to the end of the active branch.                                                                                 |                                   |
 | `:active`         | a node                                      | Makes the branch through that node active.                                                                                       |                                   |
 | `:map`            |                                             | Prints the graph as an outline.                                                                                                  |                                   |

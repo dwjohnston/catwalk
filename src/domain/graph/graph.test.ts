@@ -179,13 +179,14 @@ test("=:stay stays on the focus, and is refused with no focus", () => {
   expect(h.stay).toBeNull();
 });
 
-test("bare :stay waits for the next new reply; :unstay cancels it", () => {
+test("bare :stay makes an empty node under the focus and stays on it", () => {
   const g = build("n1-n2");
-  expect(stay(g, []).ok).toBe(true);
-  expect(g.stay).toBeNull();
-  expect(g.next).toEqual({ stay: true });
-  unstay(g);
-  expect(g.next).toBeUndefined();
+  setFocus(g, "n2");
+  expect(stay(g, [], false, "t").ok).toBe(true);
+  expect(g.nodes.n3!.parent).toBe("n2");
+  expect(g.stay).toBe("n3");
+  expect(g.focus).toBe("n3");
+  expect(stay(g, []).msg).toContain("already staying on n3");
 });
 
 test(":end and :active follow the newest living reply down", () => {

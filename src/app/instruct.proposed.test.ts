@@ -86,34 +86,29 @@ test(":instruct refuses a section, and a node that doesn't exist", async () => {
   expect(reason(await t.prompt(":instruct n9 a table"))).toContain("there is no n9");
 });
 
-test("bare :instruct waits for the next new reply, which takes it", async () => {
+test("bare :instruct makes an empty node with the instruction; = fills it, a plain prompt goes under it", async () => {
   const t = setup();
   await t.prompt("/catwalk on");
   await t.turn("shopping", "- [ ] sugar");
-  expect(reason(await t.prompt(":instruct a haiku"))).toContain("the next new reply's instruction is now: a haiku");
-  const { out, draft } = await t.turn("about sugar", "white grains");
-  expect(draft).toContain("a haiku");
-  expect(context(out)).toContain("a haiku");
-  expect(reason(await t.prompt(":instruct n2"))).toContain("n2's instruction: a haiku");
-  expect(reason(await t.prompt(":instruct n1"))).toContain("n1 has no instruction");
-  // it was used up
-  const next = await t.turn("and salt?", "salt");
-  expect(next.draft).not.toContain("a haiku");
+  expect(reason(await t.prompt(":instruct todo list"))).toContain("made n2, empty, with the instruction: todo list");
+  const filled = await t.turn("= fish, chicken, chips", "- [ ] fish");
+  expect(filled.draft).toContain("Revise n2");
+  expect(filled.draft).toContain("todo list");
+  const under = await t.turn("why fish?", "Fridays.");
+  expect(under.draft).toContain("Write reply n3, under n2");
+  expect(under.draft).not.toContain("todo list");
 });
 
-test("bare :stay and :instruct together: the next reply is stayed on and instructed", async () => {
+test("bare :stay then :instruct: an empty stayed node that plain prompts fill", async () => {
   const t = setup();
   await t.prompt("/catwalk on");
   await t.turn("hi", "hello");
-  await t.prompt(":stay");
-  await t.prompt(":instruct a todo list");
-  await t.turn("shopping", "- [ ] sugar");
-  // the next prompt revises n2, with its instruction
-  const { draft } = await t.turn("add eggs", "- [ ] sugar\n- [ ] eggs");
+  expect(reason(await t.prompt(":stay"))).toContain("made n2, empty, and staying on it");
+  // while staying, bare :instruct goes on the stayed node rather than making another
+  expect(reason(await t.prompt(":instruct a todo list"))).toContain("n2's instruction is now: a todo list");
+  const { draft } = await t.turn("fish, chicken, chips", "- [ ] fish");
   expect(draft).toContain("Revise n2");
   expect(draft).toContain("a todo list");
-  // while staying, bare :instruct goes to the stayed node
-  expect(reason(await t.prompt(":instruct a checklist"))).toContain("n2's instruction is now: a checklist");
 });
 
 test("=:stay and =:instruct act on the focus", async () => {
@@ -124,16 +119,6 @@ test("=:stay and =:instruct act on the focus", async () => {
   expect(reason(await t.prompt("=:stay"))).toContain("staying on n1");
   const { draft } = await t.turn("add eggs", "- [ ] sugar\n- [ ] eggs");
   expect(draft).toContain("Revise n1");
-});
-
-test("a dropped new reply gives its :stay and :instruct back to the next one", async () => {
-  const t = setup();
-  await t.prompt("/catwalk on");
-  await t.turn("hi", "hello");
-  await t.prompt(":instruct a haiku");
-  await t.prompt("first try"); // the agent never writes it
-  const { draft } = await t.turn("second try", "five seven five");
-  expect(draft).toContain("a haiku");
 });
 
 test("=: only goes with the commands that read like prompts", async () => {

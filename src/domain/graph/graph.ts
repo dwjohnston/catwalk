@@ -40,11 +40,7 @@ export type Node = {
 /** A node deleted by the last command, drawn once as a ghost. */
 export type Ghost = { id: string; parent: string | null; op: number };
 
-export type Pending = {
-  op: "new" | "revise"; target: string; prompt: string; draftHash: string;
-  /** What a new reply took from `Graph.next`, given back if it's dropped unwritten. */
-  took?: Next;
-};
+export type Pending = { op: "new" | "revise"; target: string; prompt: string; draftHash: string };
 
 export type Graph = {
   name: string;
@@ -62,12 +58,7 @@ export type Graph = {
   op: number;
   /** The reply the agent is writing this turn. */
   pending?: Pending;
-  /** Set up by bare `:stay` and `:instruct …` for the next new reply, which takes it. */
-  next?: Next;
 };
-
-/** What the next new reply starts with: its instruction, and whether to stay on it. */
-export type Next = { instruction?: string; stay?: boolean };
 
 /** The outcome of an operation: a message for the user, and whether it was refused. */
 export type Outcome = { ok: boolean; msg: string };
@@ -470,18 +461,35 @@ export function stage(g: Graph, args: string[]): Outcome {
 
 /** `:stay <node or section>`, or bare `:stay` for the focus. */
 /**
- * `:stay [node|section]`. Like a prompt, bare `:stay` means the next new reply:
- * once it's written, every prompt revises it. `=:stay` stays on the focus.
+ * Bare `:stay` and `:instruct <text>` read like a prompt with no prefix: they
+ * make a new node under the focus, empty until a prompt fills it, and focus it.
  */
-export function stay(g: Graph, args: string[], focus = false): Outcome {
+function emptyChild(g: Graph, prompt: string, at: string): Node | Outcome {
+  const parent = g.focus ? nodeOf(g.focus) : null;
+  if (!parent && root(g)) return no(`there's no focus${g.prev ? ` (it was on ${g.prev})` : ""}. Move it with @n4 first.`);
+  if (parent && g.nodes[parent]!.dead) return no(`${parent} is dead. :alive ${parent} first.`);
+  if (parent) delete g.nodes[parent]!.folded;
+  return newNode(g, parent, prompt, at);
+}
+
+const isOutcome = (x: Node | Outcome): x is Outcome => "ok" in x;
+
+/**
+ * `:stay [node|section]`. Like a prompt, bare `:stay` makes a new empty node
+ * under the focus and stays on it, so the next prompt fills it. `=:stay` stays
+ * on the focus.
+ */
+export function stay(g: Graph, args: string[], focus = false, at = ""): Outcome {
   if (!args.length && !focus) {
-    if (g.stay) return ok(`already staying on ${g.stay}: every prompt revises it. :unstay first to stay on a new reply.`);
-    g.next = { ...g.next, stay: true };
-    return ok("the next new reply will be stayed on: once it's written, every prompt revises it until :unstay. To stay on the focus, use =:stay.");
+    if (g.stay) return ok(`already staying on ${g.stay}: every prompt revises it. :unstay first, or use :stay <node>.`);
+    const n = emptyChild(g, ":stay", at);
+    if (isOutcome(n)) return n;
+    g.stay = n.id;
+    return ok(`made ${n.id}, empty, and staying on it: every prompt revises it until :unstay. To stay on the focus, use =:stay.`);
   }
-  if (!args.length && !g.focus) return no("there's no focus to stay on. Use =:stay <node or section>, e.g. :stay n4.");
+  if (!args.length && !g.focus) return no("there's no focus to stay on. Use :stay <node or section>, e.g. :stay n4.");
   const a = args.length === 0 ? parseAddress(g.focus!) : args.length === 1 ? parseAddress(args[0]!) : undefined;
-  if (!a) return no("usage: :stay [node or section], e.g. :stay n4 or :stay n4.2. =:stay stays on the focus; bare :stay, on the next new reply.");
+  if (!a) return no("usage: :stay [node or section], e.g. :stay n4 or :stay n4.2. =:stay stays on the focus; bare :stay makes a new node.");
   const id = formatAddress(a);
   const f = setFocus(g, id);
   if (!f.ok) return f;
@@ -490,87 +498,50 @@ export function stay(g: Graph, args: string[], focus = false): Outcome {
 }
 
 export function unstay(g: Graph): Outcome {
-  if (g.next?.stay) {
-    clearNext(g, "stay");
-    if (!g.stay) return ok("the next new reply won't be stayed on.");
-  }
   if (!g.stay) return ok("not staying on anything.");
   const was = g.stay;
   g.stay = null;
   return ok(`no longer staying on ${was}. Prompts use the prefixes again.`);
 }
 
-/** Where a bare or `=` `:instruct` goes: the focus, a stayed node, or the next new reply. */
-function instructTarget(g: Graph, focus: boolean): { id: string } | { next: true } | Outcome {
-  if (focus) return g.focus ? { id: nodeOf(g.focus) } : no("there's no focus. Use :instruct <node> <text>, e.g. :instruct n4 a todo list: one checkbox per item.");
-  // While staying, a prompt revises the stayed node, so an instruction goes there too.
-  return g.stay ? { id: nodeOf(g.stay) } : { next: true };
-}
-
-function clearNext(g: Graph, key: keyof Next): void {
-  if (!g.next) return;
-  delete g.next[key];
-  if (!Object.keys(g.next).length) delete g.next;
-}
-
 /**
  * `:instruct [node] [text]`: says what a node is for, e.g. "a todo list: one
  * checkbox per item". The agent gets it every time it writes or revises that
  * node, so the prompts can stay short. Without text it shows the instruction.
- * Like a prompt, without a node it means the next new reply (or the stayed
- * node, while staying), and `=:instruct` means the focus.
+ * Like a prompt, bare `:instruct <text>` makes a new empty node under the focus
+ * with that instruction (while staying, it goes on the stayed node), and
+ * `=:instruct` means the focus.
  */
-export function instruct(g: Graph, args: string[], focus = false): Outcome {
+export function instruct(g: Graph, args: string[], focus = false, at = ""): Outcome {
   const a = args.length ? parseAddress(args[0]!) : undefined;
   if (a && isSection(a)) return no(`an instruction goes on a node, not a section: use :instruct ${a.node} …`);
   const text = (a ? args.slice(1) : args).join(" ").trim();
-  const t = a ? { id: a.node } : instructTarget(g, focus);
-  if ("ok" in t) return t;
-  if ("next" in t) {
-    if (!text) return ok(g.next?.instruction ? `the next new reply's instruction: ${g.next.instruction}` : "the next new reply has no instruction. Set one with :instruct <text>, or use =:instruct for the focus.");
-    g.next = { ...g.next, instruction: text };
-    return ok(`the next new reply's instruction is now: ${text}`);
+  const id = a ? a.node : focus || !text ? (g.focus ? nodeOf(g.focus) : undefined) : g.stay ? nodeOf(g.stay) : undefined;
+  if (!a && !focus && text && !g.stay) {
+    const n = emptyChild(g, `:instruct ${text}`, at);
+    if (isOutcome(n)) return n;
+    n.instruction = text;
+    return ok(`made ${n.id}, empty, with the instruction: ${text}. Fill it with = <prompt>.`);
   }
-  const id = t.id;
+  if (!id) return no("there's no focus. Use :instruct <node> <text>, e.g. :instruct n4 a todo list: one checkbox per item.");
   const n = g.nodes[id];
   if (!n) return no(`there is no ${id}.`);
-  if (!text) return ok(n.instruction ? `${id}'s instruction: ${n.instruction}` : `${id} has no instruction. Set one with :instruct ${id} <text>.`);
+  if (!text) return ok(n.instruction ? `${id}'s instruction: ${n.instruction}` : `${id} has no instruction. Set one with =:instruct <text>.`);
   n.instruction = text;
   return ok(`${id}'s instruction is now: ${text}`);
 }
 
+/** `:uninstruct [node]`: bare, the stayed node's while staying, else the focus's. */
 export function uninstruct(g: Graph, args: string[], focus = false): Outcome {
   const a = args.length === 1 ? parseAddress(args[0]!) : undefined;
-  if (args.length && (!a || isSection(a))) return no("usage: :uninstruct [node], e.g. :uninstruct n4. =:uninstruct clears the focus's; bare :uninstruct, the next new reply's.");
-  const t = a ? { id: a.node } : instructTarget(g, focus);
-  if ("ok" in t) return t;
-  if ("next" in t) {
-    if (!g.next?.instruction) return ok("the next new reply has no instruction.");
-    clearNext(g, "instruction");
-    return ok("the next new reply's instruction is cleared.");
-  }
-  const id = t.id;
+  if (args.length && (!a || isSection(a))) return no("usage: :uninstruct [node], e.g. :uninstruct n4. Bare :uninstruct clears the focus's.");
+  const id = a ? a.node : !focus && g.stay ? nodeOf(g.stay) : g.focus ? nodeOf(g.focus) : undefined;
+  if (!id) return no("there's no focus. Use :uninstruct <node>.");
   const n = g.nodes[id];
   if (!n) return no(`there is no ${id}.`);
   if (!n.instruction) return ok(`${id} has no instruction.`);
   delete n.instruction;
   return ok(`${id}'s instruction is cleared.`);
-}
-
-/** A new reply was made: it takes what was set up for it. Returns what it took, to give back if the turn is dropped. */
-export function takeNext(g: Graph, id: string): Next | undefined {
-  const next = g.next;
-  if (!next) return undefined;
-  delete g.next;
-  if (next.instruction) g.nodes[id]!.instruction = next.instruction;
-  if (next.stay) g.stay = id;
-  return next;
-}
-
-/** The new reply was dropped before it was written: set its setup aside for the next one. */
-export function giveBackNext(g: Graph, id: string, next: Next): void {
-  g.next = { ...next, ...g.next };
-  if (g.stay === id) g.stay = null;
 }
 
 /** From a node, follow the newest living reply down to a leaf. */

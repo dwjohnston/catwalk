@@ -116,7 +116,6 @@ async function settle(d: Deps, c: Conv): Promise<void> {
   if (pend.op === "new" && n && !n.doc.preamble && !n.doc.sections.length) {
     delete c.g.nodes[n.id];
     if (c.g.focus === n.id) c.g.focus = n.parent;
-    if (pend.took) G.giveBackNext(c.g, n.id, pend.took);
   }
 }
 
@@ -144,9 +143,9 @@ function runCommand(c: Conv, name: string, args: string[], at: string, focus = f
     case "fold": return G.fold(g, args, false);
     case "unfold": return G.fold(g, args, true);
     case "stage": return G.stage(g, args);
-    case "stay": return G.stay(g, args, focus);
+    case "stay": return G.stay(g, args, focus, at);
     case "unstay": return G.unstay(g);
-    case "instruct": return G.instruct(g, args, focus);
+    case "instruct": return G.instruct(g, args, focus, at);
     case "uninstruct": return G.uninstruct(g, args, focus);
     case "end": return G.end(g);
     case "active": return G.active(g, args);
@@ -165,9 +164,9 @@ commands (no model turn; addresses n4, n4.2, ranges n1..n5, sets n1 n3):
   :stage [up to 3 nodes]  :end  :active <node>  :map
   :snapshot [name] [location]   copy the conversation as it is now, for debugging (never overwrites)
   :preserve [name] [location]   keep the conversation: saving again updates the same copy
-commands that read like prompts (bare: the next new reply; =: the focus; or a node):
+commands that read like prompts (bare: make a new empty node; =: the focus; or a node):
   :stay [node|section]  =:stay  :unstay              revise it with every prompt
-  :instruct [node] [text]  =:instruct [text]  :uninstruct [node]  =:uninstruct
+  :instruct [node] [text]  =:instruct [text]  :uninstruct [node]
                                                      what a node is for, e.g. a todo list`;
 
 /** The user's instruction for the node being written, as lines for the agent. */
@@ -220,9 +219,7 @@ export async function onPrompt(d: Deps, root: string, name: string, prompt: stri
   }
   if (r.kind === "new") {
     const n = G.newNode(c.g, r.parent, r.text, at);
-    const took = G.takeNext(c.g, n.id);
     await prepareDraft(d, root, c, "new", n.id, r.text);
-    if (took) c.g.pending!.took = took;
     await saveConv(d, root, c, { op: "prompt", id: n.id, parent: r.parent });
   } else {
     G.setFocus(c.g, r.target);
@@ -317,7 +314,6 @@ export async function status(d: Deps, root: string, name: string): Promise<strin
   const lines = [`  conversation  ${g.name} (${Object.keys(g.nodes).length} replies)`];
   lines.push(`  focus         ${g.focus ? `${g.focus} · ${G.lineage(g, g.focus).reverse().join(" › ")}` : `none${g.prev ? ` (was ${g.prev})` : ""}`}`);
   if (g.stay) lines.push(`  staying on    ${g.stay}`);
-  if (g.next) lines.push(`  next reply    ${[g.next.stay ? "stayed on" : "", g.next.instruction ? `✎ ${g.next.instruction}` : ""].filter(Boolean).join(" · ")}`);
   if (g.staged.length) lines.push(`  on stage      ${g.staged.join(", ")}`);
   lines.push(`  view          ${relative(root, c.p.view)}`);
   return lines;
