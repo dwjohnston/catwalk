@@ -28,6 +28,8 @@ export const USAGE = `/catwalk                         help and info
 /catwalk on [conversation]       turn catwalk mode on in this session: replies go into a conversation graph
 /catwalk off                     turn catwalk mode off in this session
 /catwalk set <mode> <value|off> set a mode for every session in this project (none yet)
+/catwalk set inject-history on   give a session the branch's earlier replies on its first prompt (after /clear too)
+/catwalk set inject-history off  don't: the agent reads them from nodes/<id>.md when it needs them
 /catwalk new <conversation>      start a new conversation in this session
 /catwalk switch <conversation>   switch this session to another conversation
 
@@ -68,7 +70,7 @@ async function info(d: Deps, root: string, sid: string | undefined): Promise<str
   const session = sid ? await readSession(d, root, sid) : undefined;
   const s = await readState(d, root, session);
   const mode = !sid ? "no session (run /catwalk in a session, or pass --session)" : s.on ? `on · conversation "${s.conversation}"` : "off in this session";
-  const lines = [`catwalk · ${root}`, `  catwalk mode  ${mode}`, ...Object.keys(MODES).map((m) => `  ${m.padEnd(12)}  ${s.modes?.[m] ?? "off"}`), `  prompt        ${relative(root, promptPath(root))}`];
+  const lines = [`catwalk · ${root}`, `  catwalk mode  ${mode}`, ...Object.keys(MODES).map((m) => `  ${m.padEnd(12)}  ${s.modes?.[m] ?? "off"}`), `  inject-history ${s.injectHistory ? "on" : "off"}`, `  prompt        ${relative(root, promptPath(root))}`];
   if (s.on) lines.push(...(await conv.status(d, root, s.conversation)));
   const on = await sessionsOn(d, root);
   if (on.length) {
@@ -107,6 +109,11 @@ export async function runCatwalk(d: Deps, argv: string[], start: string, session
   }
 
   if (cmd === "set") {
+    if (a === "inject-history" && b && !more.length) {
+      if (b !== "on" && b !== "off") return fail(`inject-history has no value "${b}": use on or off`);
+      await writeState(d, root, { injectHistory: b === "on" ? true : undefined });
+      return done(`inject-history → ${b} (for every session in this project)`);
+    }
     const s = await readState(d, root);
     const names = Object.keys(MODES);
     if (!a || !b || more.length) return fail(`usage: /catwalk set <mode> <value|off>${names.length ? `; modes: ${names.join(", ")}` : ""}`);
@@ -116,7 +123,7 @@ export async function runCatwalk(d: Deps, argv: string[], start: string, session
     const modes = { ...s.modes };
     if (b === "off") delete modes[a];
     else modes[a] = b;
-    await writeState(d, root, { modes });
+    await writeState(d, root, { modes: Object.keys(modes).length ? modes : undefined });
     return done(`${a} → ${b} (for every session in this project)`);
   }
 

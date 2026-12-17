@@ -40,3 +40,12 @@ The command also runs from a shell, as `bun <plugin>/src/cli.ts …`. A shell is
 A mode changes how the agent works in every turn. `/catwalk set <mode> off` turns one off.
 
 Catwalk has no modes yet. Commit mode was removed in 0.3.0.
+
+### Inject history {#inject-history}
+
+| Command                              | Does                                                                                          |
+| ------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `/catwalk set inject-history on`     | Gives a session the branch's earlier prompts and replies on its first prompt in a conversation. |
+| `/catwalk set inject-history off`    | Doesn't. The agent reads earlier replies from `nodes/<id>.md` when it needs them. The default. |
+
+The branch goes up to the reply being written: its parent for a new reply, or the node itself for a revision. It's sent once per session, so after `/clear`, which starts a new session, the agent gets it again. It's the project's setting, for every session.

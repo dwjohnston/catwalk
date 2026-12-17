@@ -26,6 +26,8 @@ The user reads your replies in a rendered conversation graph, not in the chat. E
 3. Write your whole reply into the draft, below the header comment. For a revision, the draft already holds the current version: edit it so it answers the new prompt and keep what still holds. Don't append a changelog. When revising a section, keep it one \`##\` section unless asked to split it.
 4. End with one short line in the chat, like \`n7: compared the three caching options\`. Don't repeat the reply in the chat: the chat isn't kept, and a turn that skips the draft is sent back.
 
+If the user has said what a node is for (\`:instruct\`, e.g. "a todo list" or "a mermaid diagram"), the draft's header comment says so: follow it in that node every time you write or revise it.
+
 Use \`##\` headings for the parts of a longer reply, so the user can address them (\`@n7.2= …\`). Start with the answer, not a restatement of the question.
 
 Never choose files, ids or parents, and never edit anything else under \`.catwalk/\`. catwalk does that.

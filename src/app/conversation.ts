@@ -56,7 +56,7 @@ export async function saveConv(d: Deps, root: string, c: Conv, event?: Record<st
   if (!(await d.fs.exists(c.p.prompt))) await d.fs.write(c.p.prompt, "");
   for (const n of Object.values(c.g.nodes)) {
     if (c.g.pending?.target === n.id && c.g.pending.op === "new") continue;
-    await d.fs.write(join(c.p.nodes, `${n.id}.md`), `<!-- ${n.id} · prompt: ${n.prompt.split("\n")[0]} -->\n${writeDoc(n.doc)}\n`);
+    await d.fs.write(join(c.p.nodes, `${n.id}.md`), `<!-- ${n.id} · prompt: ${n.prompt.split("\n")[0]}${n.instruction ? ` · instruction: ${n.instruction}` : ""} -->\n${writeDoc(n.doc)}\n`);
   }
   for (const x of c.g.ghosts) if (!c.g.nodes[x.id]) await d.fs.remove(join(c.p.nodes, `${x.id}.md`));
   await d.fs.write(c.p.view, document(c.g));
@@ -78,6 +78,7 @@ function header(g: G.Graph, root: string, p: ReturnType<typeof paths>): string {
   const branch = G.lineage(g, G.nodeOf(t)).reverse().join(" › ");
   return [
     `<!-- catwalk: ${task}`,
+    ...(instruction(g, t) ?? []),
     `Branch, first reply to this one: ${branch}. Replies on it are in ${relative(root, p.nodes)}/<id>.md.`,
     "Write your whole reply below this comment. It replaces what's here when your turn ends.",
     "-->",
@@ -127,7 +128,7 @@ export const REFUSED = "⚠️⚠️⚠️ refused: ";
 
 export type PromptResult = { block?: string; context?: string };
 
-function runCommand(c: Conv, name: string, args: string[], at: string): G.Outcome {
+function runCommand(c: Conv, name: string, args: string[], at: string, focus = false): G.Outcome {
   const g = c.g;
   switch (name) {
     case "dead": return G.dead(g, args, false);
@@ -142,8 +143,10 @@ function runCommand(c: Conv, name: string, args: string[], at: string): G.Outcom
     case "fold": return G.fold(g, args, false);
     case "unfold": return G.fold(g, args, true);
     case "stage": return G.stage(g, args);
-    case "stay": return G.stay(g, args);
+    case "stay": return G.stay(g, args, focus, at);
     case "unstay": return G.unstay(g);
+    case "instruct": return G.instruct(g, args, focus, at);
+    case "uninstruct": return G.uninstruct(g, args, focus);
     case "end": return G.end(g);
     case "active": return G.active(g, args);
     case "map": return { ok: true, msg: `\n${G.map(g)}` };
@@ -158,9 +161,20 @@ export const HELP = `in catwalk mode, start a prompt with:
 commands (no model turn; addresses n4, n4.2, ranges n1..n5, sets n1 n3):
   :dead <set>  :alive <set>  :delete [--force] <range|set>  :splice <range|set>
   :squash <range>  :extract <sections> @<node>  :fold <range|set>  :unfold <range|set>
-  :stage [up to 3 nodes]  :stay [node|section]  :unstay  :end  :active <node>  :map
+  :stage [up to 3 nodes]  :end  :active <node>  :map
   :snapshot [name] [location]   copy the conversation as it is now, for debugging (never overwrites)
-  :preserve [name] [location]   keep the conversation: saving again updates the same copy`;
+  :preserve [name] [location]   keep the conversation: saving again updates the same copy
+commands that read like prompts (bare: make a new empty node; =: the focus; or a node):
+  :stay [node|section]  =:stay  :unstay              revise it with every prompt
+  :instruct [node] [text]  =:instruct [text]  :uninstruct [node]
+                                                     what a node is for, e.g. a todo list`;
+
+/** The user's instruction for the node being written, as lines for the agent. */
+function instruction(g: G.Graph, target: string): string[] | undefined {
+  const id = G.nodeOf(target);
+  const text = g.nodes[id]?.instruction;
+  return text ? [`What ${id} is for, set by the user with :instruct (follow it in this reply):`, text] : undefined;
+}
 
 function turnContext(root: string, c: Conv): string {
   const pend = c.g.pending!;
@@ -170,6 +184,7 @@ function turnContext(root: string, c: Conv): string {
     pend.op === "new"
       ? `This is a new reply, ${pend.target}, under ${c.g.nodes[pend.target]!.parent ?? "nothing (the first reply)"}.`
       : `This is a revision of ${pend.target}. The draft holds its current text.`,
+    ...(instruction(c.g, pend.target) ?? []),
     `Branch: ${G.lineage(c.g, G.nodeOf(pend.target)).reverse().join(" › ")}. Earlier replies are in ${relative(root, c.p.nodes)}/<id>.md.`,
     "</catwalk-conversation>",
   ].join("\n");
@@ -190,7 +205,7 @@ export async function onPrompt(d: Deps, root: string, name: string, prompt: stri
   }
 
   if (parsed.kind === "command") {
-    const r = runCommand(c, parsed.name, parsed.args, at);
+    const r = runCommand(c, parsed.name, parsed.args, at, parsed.focus);
     done();
     await saveConv(d, root, c, r.ok ? { op: parsed.name, args: parsed.args } : undefined);
     return { block: `catwalk: ${r.ok ? "" : REFUSED}${r.msg}\nView: ${view}` };
@@ -265,6 +280,31 @@ export async function sessionContext(d: Deps, root: string, name: string): Promi
   const branch = G.branchTranscript(c.g, c.g.focus);
   if (branch) lines.push("", "The conversation so far on the focused branch, from the first reply to the focus:", "", branch);
   return lines.join("\n");
+}
+
+/** The replies on the focused branch, which `sessionContext` sends. */
+export async function focusedBranch(d: Deps, root: string, name: string): Promise<string[]> {
+  const { g } = await openConv(d, root, name);
+  return G.lineage(g, g.focus ? G.nodeOf(g.focus) : null);
+}
+
+/**
+ * The branch above the reply being written, less the replies the session has
+ * already seen: up to the parent of a new reply, or up to the node being
+ * revised. `seen` is every reply the session has seen once this turn's are added.
+ */
+export async function pendingHistory(d: Deps, root: string, name: string, sent: readonly string[]): Promise<{ text: string; seen: string[] }> {
+  const { g } = await openConv(d, root, name);
+  if (!g.pending) return { text: "", seen: [...sent] };
+  const id = G.nodeOf(g.pending.target);
+  const upTo = g.pending.op === "new" ? (g.nodes[id]?.parent ?? null) : id;
+  const seen = [...new Set([...sent, ...G.lineage(g, upTo), id])];
+  const branch = upTo ? G.branchTranscript(g, upTo, sent) : "";
+  if (!branch) return { text: "", seen };
+  const intro = sent.length
+    ? `Earlier replies on this branch you haven't been given yet, up to ${upTo} (inject-history is on):`
+    : `The conversation so far on this branch, from the first reply to ${upTo} (inject-history is on):`;
+  return { text: `${intro}\n\n${branch}`, seen };
 }
 
 /** For the user: where the conversation is. */

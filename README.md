@@ -47,6 +47,7 @@ Both run the same hooks and the same `/catwalk` command. Copilot support has bee
 
 ```text
 /catwalk on                      this session's replies go into the conversation graph
+/catwalk set inject-history on   give a new session the branch so far on its first prompt
 /catwalk new design-review       start another conversation; /catwalk switch main to go back
 ```
 

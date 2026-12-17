@@ -67,3 +67,13 @@ function document_of(reply: string): string {
   applyReply(g, reply, "2026-01-01T00:00:00Z");
   return document(g);
 }
+
+test("a node's :instruct instruction shows at the top of its card, escaped", () => {
+  const g = newGraph("t");
+  const n = newNode(g, null, "q", "2026-01-01T00:00:00Z");
+  g.pending = { op: "new", target: n.id, prompt: "q", draftHash: "" };
+  applyReply(g, "- [ ] Foo the biz", "2026-01-01T00:00:00Z");
+  expect(document(g)).not.toContain("<b>:instruct</b>");
+  g.nodes[n.id]!.instruction = "a todo list <one box each>";
+  expect(document(g)).toContain("<b>:instruct</b> a todo list &lt;one box each&gt;</p>");
+});

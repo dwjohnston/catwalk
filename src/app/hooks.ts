@@ -23,7 +23,7 @@
 // install everywhere. catwalk mode itself is per session: a session is off until
 // `/catwalk on` is run in it.
 import { resolve, sep } from "node:path";
-import { colourMessage } from "../domain/ansi.ts";
+import { colourMessage, injectedMessage } from "../domain/ansi.ts";
 import { runCatwalk } from "./commands.ts";
 import * as conv from "./conversation.ts";
 import { type Deps, hash } from "./deps.ts";
@@ -70,7 +70,7 @@ function changedNotice(s: State, cli: string): string {
 const changed = (session: Session, s: State, cli: string) => session.injected !== undefined || instructions(s, cli) !== "";
 
 /** What a hook decided, before it is shaped for a host. */
-export type Result = { context?: string; deny?: string; block?: string };
+export type Result = { context?: string; deny?: string; block?: string; error?: boolean };
 
 const CATWALK_CMD = /^\s*\/catwalk(?:\s+([\s\S]*))?$/;
 // Copilot CLI expands a typed `/catwalk on` into the skill's text before the
@@ -92,7 +92,10 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
   // `/catwalk on` may create it.
   if (event === "UserPromptSubmit") {
     const args = typedCatwalk(String(field(input, "prompt") ?? ""));
-    if (args) return { block: (await runCatwalk(d, args, start, sid)).out };
+    if (args) {
+      const r = await runCatwalk(d, args, start, sid);
+      return { block: r.out, error: !r.ok };
+    }
   }
 
   const root = await findRoot(d, start);
@@ -106,6 +109,9 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
     case "SessionStart": {
       const text = [instructions(state, cli), state.on ? await conv.sessionContext(d, root, state.conversation) : ""].filter(Boolean).join("\n\n");
       session.injected = settingsKey(state);
+      // The SessionStart context carries the focused branch.
+      session.history = state.on ? state.conversation : undefined;
+      session.sent = state.on ? await conv.focusedBranch(d, root, state.conversation) : undefined;
       await writeSession(d, root, sid, session);
       return text ? { context: text } : {};
     }
@@ -130,6 +136,16 @@ export async function decide(d: Deps, event: string, input: Input): Promise<Resu
       if (state.on) {
         const r = await conv.onPrompt(d, root, state.conversation, prompt);
         if (r.block) return { block: r.block };
+        // Catch the session up on any replies above this one it hasn't seen:
+        // all of them on its first turn here, or those on a branch it moved to.
+        if (r.context && state.injectHistory) {
+          const sent = session.history === state.conversation ? (session.sent ?? []) : [];
+          const history = await conv.pendingHistory(d, root, state.conversation, sent);
+          if (history.text) parts.push(history.text);
+          session.history = state.conversation;
+          session.sent = history.seen;
+          await writeSession(d, root, sid, session);
+        }
         if (r.context) parts.push(r.context);
       }
       return parts.length ? { context: parts.join("\n\n") } : {};
@@ -205,12 +221,16 @@ export function format(event: string, r: Result, host: Host): Output {
     // A blocked prompt in Claude Code: show the reason, coloured and after a blank
     // line, without echoing the prompt back.
     return event === "UserPromptSubmit" && host === "claude"
-      ? { decision: "block", reason: `\n${colourMessage(r.block)}`, suppressOriginalPrompt: true }
+      ? { decision: "block", reason: `\n${colourMessage(r.block, { error: r.error })}`, suppressOriginalPrompt: true }
       : { decision: "block", reason: r.block };
   }
   if (r.context) {
     return host === "claude"
-      ? { hookSpecificOutput: { hookEventName: event, additionalContext: r.context } }
+      ? {
+          // Show the user what the model is told, too.
+          systemMessage: injectedMessage(event, r.context),
+          hookSpecificOutput: { hookEventName: event, additionalContext: r.context },
+        }
       : { additionalContext: r.context };
   }
   return undefined;
