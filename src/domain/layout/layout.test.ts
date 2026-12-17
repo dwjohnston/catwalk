@@ -13,7 +13,7 @@
  */
 
 import { expect, test } from "bun:test";
-import { type LayoutState, renderLayout, renderTree } from "./layout.ts";
+import { type LayoutState, renderLayout } from "./layout.ts";
 import { graphColours as C } from "./palette.ts";
 import * as proto from "./prototype/iteration4.js";
 
@@ -74,14 +74,15 @@ const ref = (s: unknown) =>
       return to;
     })
     .replaceAll("3px solid BRANCH", `3px solid ${C.branchBorder}`);
-const ours = (s: LayoutState) => maskCards(renderTree(s));
 
-for (const sc of scenarios) {
-  test(`scenario ${sc.id} (${sc.title}) is laid out as the approved prototype lays it out`, () => {
-    const s = load(sc);
-    expect(ours(s)).toBe(ref(s));
-  });
-}
+// The prototype was the layout's original inspiration, and these tests once checked that the two
+// lay out every scenario identically. layout.ts has since moved on from it (folded, dead and
+// deleted nodes stack as tabs instead of taking columns; columns keep a readable minimum), which
+// changes every scenario, so the comparison is retired. The palette check below still holds: every
+// colour the prototype draws outside its cards has an Electric Blue colour.
+test("every prototype colour outside the cards maps to one in palette.ts", () => {
+  for (const sc of scenarios) expect(() => ref(load(sc))).not.toThrow();
+});
 
 test("the drawing is one line with no script, so it stays one HTML block in markdown", () => {
   for (const sc of scenarios) {
