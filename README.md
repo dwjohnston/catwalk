@@ -3,7 +3,7 @@
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
+Session Id: session_01LCLeLgvxGpfYuAcAAiVeUZ, session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmBgf5SUUj8Wem9yKS
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -13,7 +13,9 @@ Humans: add your notes here
 
 ![catwalk: a cat struts across a floor of tiles, lighting each one it steps on](docs/public/night-strut.svg)
 
-catwalk is a plugin for Claude Code and GitHub Copilot CLI. In **catwalk mode** the agent's replies go into a branching conversation graph that you read in your markdown preview and steer with short prompt prefixes. It also enforces **commit rules**: never commit, or always commit before ending a turn.
+[Documentation](https://dwjohnston.github.io/catwalk/)
+
+Catwalk is a plugin for Claude Code and GitHub Copilot CLI. In **catwalk mode** the agent's replies go into a branching conversation graph that you read in your markdown preview and steer with short prompt prefixes.
 
 The plugin isn't published to npm. This repository is its own plugin marketplace, so you install it straight from git. It needs [Bun](https://bun.sh) on the machine.
 
@@ -44,16 +46,12 @@ Both run the same hooks and the same `/catwalk` command. Copilot support has bee
 ## Use
 
 ```text
-/catwalk on                      replies go into the conversation graph
-/catwalk set commit never        or always, or off
+/catwalk on                      this session's replies go into the conversation graph
+/catwalk set inject-history on   give a new session the branch so far on its first prompt
 /catwalk new design-review       start another conversation; /catwalk switch main to go back
 ```
 
-Then open `.catwalk/conversations/main/conversation.md` in a markdown preview. Steer with prefixes (`@n4 …`, `@n4.2= …`) and commands (`:dead n3`, `:stage n2 n5`, `:fold n1..n4`).
-
-## Docs
-
-[dwjohnston.github.io/catwalk](https://dwjohnston.github.io/catwalk/): the [guide](docs/index.md) and the [reference](docs/reference/catwalk-command.md).
+catwalk mode is per session: each session starts off, and `/catwalk on [name]` binds it to a conversation. Then open `.catwalk/conversations/main/conversation.md` in a markdown preview. Steer with prefixes (`@n4 …`, `@n4.2= …`) and commands (`:dead n3`, `:stage n2 n5`, `:fold n1..n4`).
 
 ## Developing
 

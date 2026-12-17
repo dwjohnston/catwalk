@@ -77,10 +77,16 @@ function fullPrompt(n: Node): string {
   return `<details><summary>Full prompt</summary><pre>${esc(prompt).replace(/\n/g, "&#10;")}</pre></details>`;
 }
 
+/** What the user set the node for with :instruct, at the top of its card. */
+function instructionNote(n: Node): string {
+  if (!n.instruction) return "";
+  return `<p style="font-size:11px;color:${graphColours.muted};border-left:2px solid ${graphColours.line};padding-left:6px"><b>:instruct</b> ${esc(n.instruction)}</p>`;
+}
+
 function nodeText(g: Graph, n: Node): string {
-  if (g.pending?.target === n.id && g.pending.op === "new") return `${fullPrompt(n)}<p><i>writing…</i></p>`;
+  if (g.pending?.target === n.id && g.pending.op === "new") return `${instructionNote(n)}${fullPrompt(n)}<p><i>writing…</i></p>`;
   const chat = n.chat ? `<details><summary>Also said in the chat</summary>${inlineHtml(n.chat)}</details>` : "";
-  return fullPrompt(n) + inlineHtml(n.doc.preamble) + chat;
+  return instructionNote(n) + fullPrompt(n) + inlineHtml(n.doc.preamble) + chat;
 }
 
 export function layoutState(g: Graph): LayoutState | undefined {
@@ -131,11 +137,15 @@ export const HELP = [
   "| `:fold <range\\|set>` | Fold nodes or sections away. They stay alive. |",
   "| `:unfold <range\\|set>` | Unfold them. |",
   "| `:stage [up to 3 nodes]` | Put nodes on stage, below the graph. With none, clear the stage. |",
-  "| `:stay [node\\|section]` | Revise it with every prompt, until `:unstay`. Bare `:stay` stays on the focus. |",
+  "| `:stay [node\\|section]` | Revise it with every prompt, until `:unstay`. Bare `:stay` makes a new empty node and stays on it; `=:stay` stays on the focus. |",
   "| `:unstay` | End the stay. |",
+  "| `:instruct [node] [text]` | Say what a node is for (a todo list, a diagram, Q&A). The agent follows it whenever it writes or revises that node. Without text it shows the instruction. Bare with text: makes a new empty node with it (or sets the stayed node's); `=:instruct`: the focus. |",
+  "| `:uninstruct [node]` | Clear a node's instruction. Bare: the focus's (or the stayed node's). |",
   "| `:end` | End the active branch. |",
   "| `:active <node>` | Make the branch through `<node>` the active one. |",
   "| `:map` | Print the graph as text. |",
+  "| `:snapshot [name] [location]` | Copy the whole conversation, as it is now, into `<location>/<name>/`, for debugging. Never overwrites. |",
+  "| `:preserve [name] [location]` | Keep the conversation in `<location>/<name>/`. Saving again updates the same copy. |",
   "",
   "Addresses: a node `n4`, a section `n4.2`, a range `n1..n5`, a set `n1 n3`. Commands run with no model turn.",
 ].join("\n");

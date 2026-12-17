@@ -3,7 +3,7 @@
  * This file was created with AI
  *
  * Harness: Claude Code
- * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X
+ * Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLmRGU35j1sVpkvT78X, session_01LCLeLmBgf5SUUj8Wem9yKS
  * Supervising engineer: blacksheep-bot
  *
  *
@@ -15,14 +15,15 @@
 // A turn in catwalk mode: a prompt prepares the draft, the agent writes it, and
 // the Stop hook takes it into the graph. Navigation commands run here too, with
 // no model turn.
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { writeDoc } from "../domain/document/document.ts";
 import * as G from "../domain/graph/graph.ts";
 import { route } from "../domain/graph/route.ts";
 import { parsePrompt } from "../domain/prompt/prompt.ts";
 import { document } from "../domain/view/view.ts";
 import { type Deps, hash } from "./deps.ts";
-import { catwalkDir, ensureDir, readState, writeJson } from "./state.ts";
+import { configPath, readConfig } from "./config.ts";
+import { DIR, catwalkDir, ensureDir, writeJson } from "./state.ts";
 
 /** A long chat reply is kept on the node, so nothing said only in chat is lost. */
 const CHAT_KEEP_CHARS = 400;
@@ -34,8 +35,7 @@ export function paths(root: string, name: string) {
 
 export type Conv = { g: G.Graph; p: ReturnType<typeof paths> };
 
-export async function openConv(d: Deps, root: string, name?: string): Promise<Conv> {
-  const n = name ?? (await readState(d, root)).conversation;
+export async function openConv(d: Deps, root: string, n: string): Promise<Conv> {
   const p = paths(root, n);
   const text = await d.fs.read(p.graph);
   let g = G.newGraph(n);
@@ -56,7 +56,7 @@ export async function saveConv(d: Deps, root: string, c: Conv, event?: Record<st
   if (!(await d.fs.exists(c.p.prompt))) await d.fs.write(c.p.prompt, "");
   for (const n of Object.values(c.g.nodes)) {
     if (c.g.pending?.target === n.id && c.g.pending.op === "new") continue;
-    await d.fs.write(join(c.p.nodes, `${n.id}.md`), `<!-- ${n.id} · prompt: ${n.prompt.split("\n")[0]} -->\n${writeDoc(n.doc)}\n`);
+    await d.fs.write(join(c.p.nodes, `${n.id}.md`), `<!-- ${n.id} · prompt: ${n.prompt.split("\n")[0]}${n.instruction ? ` · instruction: ${n.instruction}` : ""} -->\n${writeDoc(n.doc)}\n`);
   }
   for (const x of c.g.ghosts) if (!c.g.nodes[x.id]) await d.fs.remove(join(c.p.nodes, `${x.id}.md`));
   await d.fs.write(c.p.view, document(c.g));
@@ -78,6 +78,7 @@ function header(g: G.Graph, root: string, p: ReturnType<typeof paths>): string {
   const branch = G.lineage(g, G.nodeOf(t)).reverse().join(" › ");
   return [
     `<!-- catwalk: ${task}`,
+    ...(instruction(g, t) ?? []),
     `Branch, first reply to this one: ${branch}. Replies on it are in ${relative(root, p.nodes)}/<id>.md.`,
     "Write your whole reply below this comment. It replaces what's here when your turn ends.",
     "-->",
@@ -127,7 +128,7 @@ export const REFUSED = "⚠️⚠️⚠️ refused: ";
 
 export type PromptResult = { block?: string; context?: string };
 
-function runCommand(c: Conv, name: string, args: string[], at: string): G.Outcome {
+function runCommand(c: Conv, name: string, args: string[], at: string, focus = false): G.Outcome {
   const g = c.g;
   switch (name) {
     case "dead": return G.dead(g, args, false);
@@ -142,8 +143,10 @@ function runCommand(c: Conv, name: string, args: string[], at: string): G.Outcom
     case "fold": return G.fold(g, args, false);
     case "unfold": return G.fold(g, args, true);
     case "stage": return G.stage(g, args);
-    case "stay": return G.stay(g, args);
+    case "stay": return G.stay(g, args, focus, at);
     case "unstay": return G.unstay(g);
+    case "instruct": return G.instruct(g, args, focus, at);
+    case "uninstruct": return G.uninstruct(g, args, focus);
     case "end": return G.end(g);
     case "active": return G.active(g, args);
     case "map": return { ok: true, msg: `\n${G.map(g)}` };
@@ -158,7 +161,20 @@ export const HELP = `in catwalk mode, start a prompt with:
 commands (no model turn; addresses n4, n4.2, ranges n1..n5, sets n1 n3):
   :dead <set>  :alive <set>  :delete [--force] <range|set>  :splice <range|set>
   :squash <range>  :extract <sections> @<node>  :fold <range|set>  :unfold <range|set>
-  :stage [up to 3 nodes]  :stay [node|section]  :unstay  :end  :active <node>  :map`;
+  :stage [up to 3 nodes]  :end  :active <node>  :map
+  :snapshot [name] [location]   copy the conversation as it is now, for debugging (never overwrites)
+  :preserve [name] [location]   keep the conversation: saving again updates the same copy
+commands that read like prompts (bare: make a new empty node; =: the focus; or a node):
+  :stay [node|section]  =:stay  :unstay              revise it with every prompt
+  :instruct [node] [text]  =:instruct [text]  :uninstruct [node]
+                                                     what a node is for, e.g. a todo list`;
+
+/** The user's instruction for the node being written, as lines for the agent. */
+function instruction(g: G.Graph, target: string): string[] | undefined {
+  const id = G.nodeOf(target);
+  const text = g.nodes[id]?.instruction;
+  return text ? [`What ${id} is for, set by the user with :instruct (follow it in this reply):`, text] : undefined;
+}
 
 function turnContext(root: string, c: Conv): string {
   const pend = c.g.pending!;
@@ -168,21 +184,28 @@ function turnContext(root: string, c: Conv): string {
     pend.op === "new"
       ? `This is a new reply, ${pend.target}, under ${c.g.nodes[pend.target]!.parent ?? "nothing (the first reply)"}.`
       : `This is a revision of ${pend.target}. The draft holds its current text.`,
+    ...(instruction(c.g, pend.target) ?? []),
     `Branch: ${G.lineage(c.g, G.nodeOf(pend.target)).reverse().join(" › ")}. Earlier replies are in ${relative(root, c.p.nodes)}/<id>.md.`,
     "</catwalk-conversation>",
   ].join("\n");
 }
 
-export async function onPrompt(d: Deps, root: string, prompt: string): Promise<PromptResult> {
-  const c = await openConv(d, root);
+export async function onPrompt(d: Deps, root: string, name: string, prompt: string): Promise<PromptResult> {
+  const c = await openConv(d, root, name);
   await settle(d, c);
   const done = G.beginOp(c.g);
   const parsed = parsePrompt(prompt);
   const at = d.clock.nowIso();
   const view = relative(root, c.p.view);
 
+  if (parsed.kind === "command" && (parsed.name === "snapshot" || parsed.name === "preserve")) {
+    done();
+    const r = await (parsed.name === "snapshot" ? snapshot : preserve)(d, root, c, parsed.args);
+    return { block: `catwalk: ${r.ok ? "" : REFUSED}${r.msg}\nView: ${view}` };
+  }
+
   if (parsed.kind === "command") {
-    const r = runCommand(c, parsed.name, parsed.args, at);
+    const r = runCommand(c, parsed.name, parsed.args, at, parsed.focus);
     done();
     await saveConv(d, root, c, r.ok ? { op: parsed.name, args: parsed.args } : undefined);
     return { block: `catwalk: ${r.ok ? "" : REFUSED}${r.msg}\nView: ${view}` };
@@ -207,17 +230,17 @@ export async function onPrompt(d: Deps, root: string, prompt: string): Promise<P
 }
 
 /** Run a navigation command from a terminal: `catwalk :dead n4`. */
-export async function runNavigation(d: Deps, root: string, prompt: string): Promise<string> {
+export async function runNavigation(d: Deps, root: string, name: string, prompt: string): Promise<string> {
   const parsed = parsePrompt(prompt);
   if (parsed.kind === "prompt" && parsed.text) return "that's a prompt, not a navigation command. Send it in the agent's chat.";
-  const r = await onPrompt(d, root, prompt);
+  const r = await onPrompt(d, root, name, prompt);
   return r.block ?? "";
 }
 
 export type StopResult = { block?: string };
 
-export async function onStop(d: Deps, root: string, lastMessage: string, stopHookActive: boolean): Promise<StopResult> {
-  const c = await openConv(d, root);
+export async function onStop(d: Deps, root: string, name: string, lastMessage: string, stopHookActive: boolean): Promise<StopResult> {
+  const c = await openConv(d, root, name);
   const pend = c.g.pending;
   if (!pend) return {};
   const msg = lastMessage.trim();
@@ -247,8 +270,8 @@ export async function onStop(d: Deps, root: string, lastMessage: string, stopHoo
 }
 
 /** For the agent at the start of a session. */
-export async function sessionContext(d: Deps, root: string): Promise<string> {
-  const c = await openConv(d, root);
+export async function sessionContext(d: Deps, root: string, name: string): Promise<string> {
+  const c = await openConv(d, root, name);
   const lines = [
     `catwalk conversation ${JSON.stringify(c.g.name)}. Draft (the only file you write replies to): ${c.p.draft}`,
     `View: ${c.p.view}`,
@@ -259,9 +282,34 @@ export async function sessionContext(d: Deps, root: string): Promise<string> {
   return lines.join("\n");
 }
 
+/** The replies on the focused branch, which `sessionContext` sends. */
+export async function focusedBranch(d: Deps, root: string, name: string): Promise<string[]> {
+  const { g } = await openConv(d, root, name);
+  return G.lineage(g, g.focus ? G.nodeOf(g.focus) : null);
+}
+
+/**
+ * The branch above the reply being written, less the replies the session has
+ * already seen: up to the parent of a new reply, or up to the node being
+ * revised. `seen` is every reply the session has seen once this turn's are added.
+ */
+export async function pendingHistory(d: Deps, root: string, name: string, sent: readonly string[]): Promise<{ text: string; seen: string[] }> {
+  const { g } = await openConv(d, root, name);
+  if (!g.pending) return { text: "", seen: [...sent] };
+  const id = G.nodeOf(g.pending.target);
+  const upTo = g.pending.op === "new" ? (g.nodes[id]?.parent ?? null) : id;
+  const seen = [...new Set([...sent, ...G.lineage(g, upTo), id])];
+  const branch = upTo ? G.branchTranscript(g, upTo, sent) : "";
+  if (!branch) return { text: "", seen };
+  const intro = sent.length
+    ? `Earlier replies on this branch you haven't been given yet, up to ${upTo} (inject-history is on):`
+    : `The conversation so far on this branch, from the first reply to ${upTo} (inject-history is on):`;
+  return { text: `${intro}\n\n${branch}`, seen };
+}
+
 /** For the user: where the conversation is. */
-export async function status(d: Deps, root: string): Promise<string[]> {
-  const c = await openConv(d, root);
+export async function status(d: Deps, root: string, name: string): Promise<string[]> {
+  const c = await openConv(d, root, name);
   const g = c.g;
   const lines = [`  conversation  ${g.name} (${Object.keys(g.nodes).length} replies)`];
   lines.push(`  focus         ${g.focus ? `${g.focus} · ${G.lineage(g, g.focus).reverse().join(" › ")}` : `none${g.prev ? ` (was ${g.prev})` : ""}`}`);
@@ -269,4 +317,78 @@ export async function status(d: Deps, root: string): Promise<string[]> {
   if (g.staged.length) lines.push(`  on stage      ${g.staged.join(", ")}`);
   lines.push(`  view          ${relative(root, c.p.view)}`);
   return lines;
+}
+
+// ---------------------------------------------------------------------------
+// :snapshot
+// ---------------------------------------------------------------------------
+
+/** `2026-12-11T10:32:05.123Z` → `2026-12-11-1032`: sortable, and safe in a path. */
+export const stamp = (iso: string) => iso.slice(0, 16).replace("T", "-").replace(":", "");
+
+/** The conversation's files, absolute. */
+function convFiles(c: Conv): string[] {
+  return [c.p.graph, c.p.view, c.p.events, c.p.prompt, ...Object.keys(c.g.nodes).map((id) => join(c.p.nodes, `${id}.md`))];
+}
+
+const usableName = (name: string) => /^[\w.-]+$/.test(name) && !name.startsWith(".");
+
+/** The folder a copy goes in: `<where ?? the config's dir ?? .catwalk/<fallback>>/<name>`. */
+async function copyDest(d: Deps, root: string, name: string, where: string | undefined, key: "snapshotDir" | "preserveDir", fallback: string): Promise<G.Outcome & { dest?: string }> {
+  if (!usableName(name)) return { ok: false, msg: `"${name}" isn't a usable name: use letters, digits, "-", "_" and ".".` };
+  try {
+    const base = where ?? (await readConfig(d, root))[key] ?? join(DIR, fallback);
+    return { ok: true, msg: "", dest: resolve(root, base, name) };
+  } catch (e) {
+    return { ok: false, msg: `couldn't load ${relative(root, configPath(root))}: ${(e as Error).message}` };
+  }
+}
+
+async function copyConv(d: Deps, c: Conv, dest: string): Promise<void> {
+  for (const f of convFiles(c)) {
+    const text = await d.fs.read(f);
+    if (text !== undefined) await d.fs.write(join(dest, relative(c.p.dir, f)), text);
+  }
+}
+
+/**
+ * `:snapshot [name] [location]`: copy the conversation's files, as they are now,
+ * into `<location>/<name>/`. The name defaults to `<conversation>-<date>-<time>`;
+ * the location to the config's `snapshotDir`, then `.catwalk/snapshots`. Never
+ * overwrites: each snapshot is a fixed moment, for debugging the layout.
+ */
+export async function snapshot(d: Deps, root: string, c: Conv, args: string[]): Promise<G.Outcome> {
+  if (args.length > 2) return { ok: false, msg: "usage: :snapshot [name] [location]" };
+  const [given, where] = args;
+  const to = await copyDest(d, root, given ?? `${c.g.name}-${stamp(d.clock.nowIso())}`, where, "snapshotDir", "snapshots");
+  if (!to.dest) return to;
+  if (await d.fs.exists(join(to.dest, "graph.json"))) return { ok: false, msg: `${relative(root, to.dest)} already exists. Give the snapshot another name.` };
+  await copyConv(d, c, to.dest);
+  return { ok: true, msg: `snapshot of "${c.g.name}" saved to ${relative(root, to.dest)}` };
+}
+
+/**
+ * `:preserve [name] [location]`: keep the conversation, as it is now, in
+ * `<location>/<name>/`. The name defaults to the conversation's; the location to
+ * the config's `preserveDir`, then `.catwalk/preserved`. Saving again overwrites
+ * the same folder, so git, not new folders, keeps the versions. Reply files of
+ * nodes that have gone since the last save are removed.
+ */
+export async function preserve(d: Deps, root: string, c: Conv, args: string[]): Promise<G.Outcome> {
+  if (args.length > 2) return { ok: false, msg: "usage: :preserve [name] [location]" };
+  const [given, where] = args;
+  const to = await copyDest(d, root, given ?? c.g.name, where, "preserveDir", "preserved");
+  if (!to.dest) return to;
+  const old = await d.fs.read(join(to.dest, "graph.json"));
+  if (old !== undefined) {
+    let ids: string[] = [];
+    try {
+      ids = Object.keys((JSON.parse(old) as G.Graph).nodes ?? {});
+    } catch {
+      /* not a graph we can read: overwrite what we write, leave the rest */
+    }
+    for (const id of ids) if (!c.g.nodes[id]) await d.fs.remove(join(to.dest, "nodes", `${id}.md`));
+  }
+  await copyConv(d, c, to.dest);
+  return { ok: true, msg: `"${c.g.name}" preserved in ${relative(root, to.dest)}${old === undefined ? "" : " (updated)"}` };
 }

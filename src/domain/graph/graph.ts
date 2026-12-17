@@ -33,6 +33,8 @@ export type Node = {
   folded?: boolean;
   /** A chat reply kept because it never reached the draft. */
   chat?: string;
+  /** What this node is for (a todo list, a diagram, Q&A), given to the agent whenever it writes the node. */
+  instruction?: string;
 };
 
 /** A node deleted by the last command, drawn once as a ghost. */
@@ -108,15 +110,18 @@ export function lineage(g: Graph, id: string | null): string[] {
 /**
  * The conversation from the first reply down to `id`: each node's prompt and
  * reply, oldest first. A reply that never reached the draft is its kept chat.
+ * Nodes in `skip` are left out.
  */
-export function branchTranscript(g: Graph, id: string | null): string {
+export function branchTranscript(g: Graph, id: string | null, skip: readonly string[] = []): string {
   return lineage(g, id ? nodeOf(id) : null)
     .reverse()
+    .filter((x) => !skip.includes(x))
     .map((x) => g.nodes[x])
     .filter((n): n is Node => !!n)
     .map((n) => {
       const reply = (writeDoc(n.doc).trim() || n.chat?.trim()) ?? "";
-      return [`<catwalk-node id="${n.id}">`, "<prompt>", n.prompt.trim(), "</prompt>", "<reply>", reply || "(no reply)", "</reply>", "</catwalk-node>"].join("\n");
+      const instruction = n.instruction ? ["<instruction>", n.instruction, "</instruction>"] : [];
+      return [`<catwalk-node id="${n.id}">`, ...instruction, "<prompt>", n.prompt.trim(), "</prompt>", "<reply>", reply || "(no reply)", "</reply>", "</catwalk-node>"].join("\n");
     })
     .join("\n\n");
 }
@@ -455,10 +460,36 @@ export function stage(g: Graph, args: string[]): Outcome {
 }
 
 /** `:stay <node or section>`, or bare `:stay` for the focus. */
-export function stay(g: Graph, args: string[]): Outcome {
+/**
+ * Bare `:stay` and `:instruct <text>` read like a prompt with no prefix: they
+ * make a new node under the focus, empty until a prompt fills it, and focus it.
+ */
+function emptyChild(g: Graph, prompt: string, at: string): Node | Outcome {
+  const parent = g.focus ? nodeOf(g.focus) : null;
+  if (!parent && root(g)) return no(`there's no focus${g.prev ? ` (it was on ${g.prev})` : ""}. Move it with @n4 first.`);
+  if (parent && g.nodes[parent]!.dead) return no(`${parent} is dead. :alive ${parent} first.`);
+  if (parent) delete g.nodes[parent]!.folded;
+  return newNode(g, parent, prompt, at);
+}
+
+const isOutcome = (x: Node | Outcome): x is Outcome => "ok" in x;
+
+/**
+ * `:stay [node|section]`. Like a prompt, bare `:stay` makes a new empty node
+ * under the focus and stays on it, so the next prompt fills it. `=:stay` stays
+ * on the focus.
+ */
+export function stay(g: Graph, args: string[], focus = false, at = ""): Outcome {
+  if (!args.length && !focus) {
+    if (g.stay) return ok(`already staying on ${g.stay}: every prompt revises it. :unstay first, or use :stay <node>.`);
+    const n = emptyChild(g, ":stay", at);
+    if (isOutcome(n)) return n;
+    g.stay = n.id;
+    return ok(`made ${n.id}, empty, and staying on it: every prompt revises it until :unstay. To stay on the focus, use =:stay.`);
+  }
   if (!args.length && !g.focus) return no("there's no focus to stay on. Use :stay <node or section>, e.g. :stay n4.");
   const a = args.length === 0 ? parseAddress(g.focus!) : args.length === 1 ? parseAddress(args[0]!) : undefined;
-  if (!a) return no("usage: :stay [node or section], e.g. :stay n4 or :stay n4.2. Bare :stay stays on the focus.");
+  if (!a) return no("usage: :stay [node or section], e.g. :stay n4 or :stay n4.2. =:stay stays on the focus; bare :stay makes a new node.");
   const id = formatAddress(a);
   const f = setFocus(g, id);
   if (!f.ok) return f;
@@ -471,6 +502,46 @@ export function unstay(g: Graph): Outcome {
   const was = g.stay;
   g.stay = null;
   return ok(`no longer staying on ${was}. Prompts use the prefixes again.`);
+}
+
+/**
+ * `:instruct [node] [text]`: says what a node is for, e.g. "a todo list: one
+ * checkbox per item". The agent gets it every time it writes or revises that
+ * node, so the prompts can stay short. Without text it shows the instruction.
+ * Like a prompt, bare `:instruct <text>` makes a new empty node under the focus
+ * with that instruction (while staying, it goes on the stayed node), and
+ * `=:instruct` means the focus.
+ */
+export function instruct(g: Graph, args: string[], focus = false, at = ""): Outcome {
+  const a = args.length ? parseAddress(args[0]!) : undefined;
+  if (a && isSection(a)) return no(`an instruction goes on a node, not a section: use :instruct ${a.node} …`);
+  const text = (a ? args.slice(1) : args).join(" ").trim();
+  const id = a ? a.node : focus || !text ? (g.focus ? nodeOf(g.focus) : undefined) : g.stay ? nodeOf(g.stay) : undefined;
+  if (!a && !focus && text && !g.stay) {
+    const n = emptyChild(g, `:instruct ${text}`, at);
+    if (isOutcome(n)) return n;
+    n.instruction = text;
+    return ok(`made ${n.id}, empty, with the instruction: ${text}. Fill it with = <prompt>.`);
+  }
+  if (!id) return no("there's no focus. Use :instruct <node> <text>, e.g. :instruct n4 a todo list: one checkbox per item.");
+  const n = g.nodes[id];
+  if (!n) return no(`there is no ${id}.`);
+  if (!text) return ok(n.instruction ? `${id}'s instruction: ${n.instruction}` : `${id} has no instruction. Set one with =:instruct <text>.`);
+  n.instruction = text;
+  return ok(`${id}'s instruction is now: ${text}`);
+}
+
+/** `:uninstruct [node]`: bare, the stayed node's while staying, else the focus's. */
+export function uninstruct(g: Graph, args: string[], focus = false): Outcome {
+  const a = args.length === 1 ? parseAddress(args[0]!) : undefined;
+  if (args.length && (!a || isSection(a))) return no("usage: :uninstruct [node], e.g. :uninstruct n4. Bare :uninstruct clears the focus's.");
+  const id = a ? a.node : !focus && g.stay ? nodeOf(g.stay) : g.focus ? nodeOf(g.focus) : undefined;
+  if (!id) return no("there's no focus. Use :uninstruct <node>.");
+  const n = g.nodes[id];
+  if (!n) return no(`there is no ${id}.`);
+  if (!n.instruction) return ok(`${id} has no instruction.`);
+  delete n.instruction;
+  return ok(`${id}'s instruction is cleared.`);
 }
 
 /** From a node, follow the newest living reply down to a leaf. */
@@ -508,6 +579,7 @@ export function map(g: Graph): string {
       n.dead ? "✕ dead" : "",
       n.folded ? `▸ folded, ${descendants(g, id).length} below` : "",
       g.staged.includes(id) ? "◆ staged" : "",
+      n.instruction ? `✎ ${n.instruction}` : "",
     ].filter(Boolean);
     lines.push(`${"  ".repeat(depth)}${onBranch.has(id) ? "│" : "·"} ${id} ${title(n)}${marks.length ? `  [${marks.join(", ")}]` : ""}`);
     if (!n.folded && !n.dead) children(g, id).forEach((c) => go(c.id, depth + 1));

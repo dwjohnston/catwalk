@@ -167,16 +167,26 @@ test(":stay focuses its target; moving the focus or :unstay ends it; folding it 
   expect(g.focus).toBeNull();
 });
 
-test("bare :stay stays on the focus, and is refused with no focus", () => {
+test("=:stay stays on the focus, and is refused with no focus", () => {
   const g = build("n1-n2", { n2: SECS });
   setFocus(g, "n2.1");
-  expect(stay(g, []).ok).toBe(true);
+  expect(stay(g, [], true).ok).toBe(true);
   expect(g.stay).toBe("n2.1");
   expect(g.focus).toBe("n2.1");
   const h = build("n1-n2");
   h.focus = null;
-  expect(stay(h, []).ok).toBe(false);
+  expect(stay(h, [], true).ok).toBe(false);
   expect(h.stay).toBeNull();
+});
+
+test("bare :stay makes an empty node under the focus and stays on it", () => {
+  const g = build("n1-n2");
+  setFocus(g, "n2");
+  expect(stay(g, [], false, "t").ok).toBe(true);
+  expect(g.nodes.n3!.parent).toBe("n2");
+  expect(g.stay).toBe("n3");
+  expect(g.focus).toBe("n3");
+  expect(stay(g, []).msg).toContain("already staying on n3");
 });
 
 test(":end and :active follow the newest living reply down", () => {

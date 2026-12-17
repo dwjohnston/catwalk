@@ -1,6 +1,6 @@
 ---
 name: catwalk
-description: Runs the user's /catwalk command (on, off, set commit never|always|off, new <name>, switch <name>, or no arguments for help), and handles plain-words requests to change catwalk settings, like "never commit" or "turn the conversation graph on". Use it when the user types /catwalk or asks to change these settings.
+description: Runs the user's /catwalk command (on, off, set <mode> <value>, set inject-history on|off, new <name>, switch <name>, or no arguments for help), and handles plain-words requests to change catwalk settings, like "turn the conversation graph on". Use it when the user types /catwalk or asks to change these settings.
 ---
 
 <!--
@@ -8,7 +8,7 @@ description: Runs the user's /catwalk command (on, off, set commit never|always|
 This file was created with AI
 
 Harness: Claude Code
-Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ
+Session Id: session_01LCLeLmQDibPaP4R8wxnYgr, session_01LCLeLguyVCkUbTCPzphcYQ, session_01LCLeLmBgf5SUUj8Wem9yKS
 Supervising engineer: blacksheep-bot
 
 Humans: add your notes here
@@ -16,7 +16,7 @@ Humans: add your notes here
 
 # catwalk
 
-catwalk keeps per-project settings in `.catwalk/`, and its hooks apply them. Only the `catwalk` command changes them. Never edit `.catwalk/` yourself.
+catwalk keeps its settings in `.catwalk/`, and its hooks apply them. catwalk mode and its conversation are per session; the commit and inject-history settings are per project. Only the `catwalk` command changes them. Never edit `.catwalk/` yourself.
 
 ## Run the command
 
@@ -35,13 +35,15 @@ bun "$(find ~/.copilot ~/.claude -path '*catwalk*/src/cli.ts' 2>/dev/null | sort
 | User says | Arguments |
 | --- | --- |
 | `/catwalk` | none: shows help and the current settings |
-| `/catwalk on`, "turn on the conversation graph" | `on` |
+| `/catwalk on`, "turn on the conversation graph" | `on` (or `on <name>` for a named conversation) |
 | `/catwalk off` | `off` |
-| `/catwalk set commit never`, "never commit" | `set commit never` |
-| `/catwalk set commit always`, "always commit" | `set commit always` |
-| "stop enforcing commits" | `set commit off` |
+| `/catwalk set <mode> <value>` | `set <mode> <value>` |
+| `/catwalk set inject-history on`, "give new sessions the conversation so far" | `set inject-history on` |
+| `/catwalk set inject-history off` | `set inject-history off` |
 | `/catwalk new <name>` | `new <name>` |
 | `/catwalk switch <name>` | `switch <name>` |
+
+The shell command acts on this session through `CLAUDE_CODE_SESSION_ID`. If it says the shell doesn't say which session, ask the user to type the `/catwalk …` command themselves.
 
 Only change a setting the user asked for. When a request is unclear, show the help (no arguments) and ask.
 

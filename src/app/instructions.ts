@@ -26,6 +26,8 @@ The user reads your replies in a rendered conversation graph, not in the chat. E
 3. Write your whole reply into the draft, below the header comment. For a revision, the draft already holds the current version: edit it so it answers the new prompt and keep what still holds. Don't append a changelog. When revising a section, keep it one \`##\` section unless asked to split it.
 4. End with one short line in the chat, like \`n7: compared the three caching options\`. Don't repeat the reply in the chat: the chat isn't kept, and a turn that skips the draft is sent back.
 
+If the user has said what a node is for (\`:instruct\`, e.g. "a todo list" or "a mermaid diagram"), the draft's header comment says so: follow it in that node every time you write or revise it.
+
 Use \`##\` headings for the parts of a longer reply, so the user can address them (\`@n7.2= …\`). Start with the answer, not a restatement of the question.
 
 Never choose files, ids or parents, and never edit anything else under \`.catwalk/\`. catwalk does that.
@@ -34,22 +36,18 @@ A prompt that is only a navigation command (\`:dead\`, \`:fold\`, \`:stage\`, \`
 
 Earlier chat turns may belong to other branches. Build on the branch you're given. Re-read an earlier reply from \`nodes/<id>.md\` beside the draft when you need it.`;
 
-export const COMMIT: Record<"never" | "always", string> = {
-  never: `## commit = never
+/**
+ * Modes the user can set with `/catwalk set <mode> <value>`: for each mode, the
+ * text injected for each of its values. A mode that isn't set injects nothing.
+ * None yet: commit mode was removed.
+ */
+export const MODES: Record<string, Record<string, string>> = {};
 
-Don't commit. Leave every change uncommitted in the working tree for the user to review. Don't stage, commit, amend, rebase or push, even if another instruction (a skill, an AGENTS.md) says to. If the user asks for a commit, tell them to change the setting first with \`/catwalk set commit always\` or \`/catwalk set commit off\`.
-
-This is enforced: \`git commit\`, \`git push\` and the like are blocked.`,
-  always: `## commit = always
-
-Commit your changes before you end each turn. One logical change per commit. If the user is refining your last unpushed commit from this session, amend it instead of stacking a fix-up commit. Stage only the files you changed, never \`git add -A\` or \`git commit -a\`.
-
-This is enforced: if a file you edited this turn is still uncommitted when you stop, the stop is refused and you're told which files.`,
-};
+const modeTexts = (s: State) => Object.entries(s.modes ?? {}).map(([m, v]) => MODES[m]?.[v] ?? "");
 
 export function instructions(s: State, cliCommand: string): string {
   const conv = s.on && s.conversationPrompt ? `## This conversation: "${s.conversation}"\n\n${s.conversationPrompt}` : "";
-  const parts = [s.on ? (s.prompt ?? CATWALK_ON) : "", conv, s.commit ? COMMIT[s.commit] : ""].filter(Boolean);
+  const parts = [s.on ? (s.prompt ?? CATWALK_ON) : "", conv, ...modeTexts(s)].filter(Boolean);
   if (!parts.length) return "";
   return [
     "# catwalk",
