@@ -83,10 +83,17 @@ function instructionNote(n: Node): string {
   return `<p style="font-size:11px;color:${graphColours.muted};border-left:2px solid ${graphColours.line};padding-left:6px"><b>:instruct</b> ${esc(n.instruction)}</p>`;
 }
 
+/** On the focus's card: what bare :stay and :instruct set up for the next new reply. */
+function nextNote(g: Graph, n: Node): string {
+  if (!g.next || !g.focus || g.focus.split(".")[0] !== n.id) return "";
+  const what = [g.next.stay ? "stayed on" : "", g.next.instruction ? `:instruct ${esc(g.next.instruction)}` : ""].filter(Boolean).join(" · ");
+  return `<p style="font-size:11px;color:${graphColours.muted};border-left:2px dashed ${graphColours.line};padding-left:6px"><b>next reply</b> ${what}</p>`;
+}
+
 function nodeText(g: Graph, n: Node): string {
   if (g.pending?.target === n.id && g.pending.op === "new") return `${instructionNote(n)}${fullPrompt(n)}<p><i>writing…</i></p>`;
   const chat = n.chat ? `<details><summary>Also said in the chat</summary>${inlineHtml(n.chat)}</details>` : "";
-  return instructionNote(n) + fullPrompt(n) + inlineHtml(n.doc.preamble) + chat;
+  return instructionNote(n) + fullPrompt(n) + inlineHtml(n.doc.preamble) + chat + nextNote(g, n);
 }
 
 export function layoutState(g: Graph): LayoutState | undefined {
@@ -137,10 +144,10 @@ export const HELP = [
   "| `:fold <range\\|set>` | Fold nodes or sections away. They stay alive. |",
   "| `:unfold <range\\|set>` | Unfold them. |",
   "| `:stage [up to 3 nodes]` | Put nodes on stage, below the graph. With none, clear the stage. |",
-  "| `:stay [node\\|section]` | Revise it with every prompt, until `:unstay`. Bare `:stay` stays on the focus. |",
-  "| `:unstay` | End the stay. |",
-  "| `:instruct [node] [text]` | Say what a node is for (a todo list, a diagram, Q&A). The agent follows it whenever it writes or revises that node. Without text it shows the instruction. Bare: the focus. |",
-  "| `:uninstruct [node]` | Clear a node's instruction. |",
+  "| `:stay [node\\|section]` | Revise it with every prompt, until `:unstay`. Bare `:stay` stays on the next new reply; `=:stay` on the focus. |",
+  "| `:unstay` | End the stay, or cancel a bare `:stay`. |",
+  "| `:instruct [node] [text]` | Say what a node is for (a todo list, a diagram, Q&A). The agent follows it whenever it writes or revises that node. Without text it shows the instruction. Bare: the next new reply (or the stayed node); `=:instruct`: the focus. |",
+  "| `:uninstruct [node]` | Clear a node's instruction. Bare: the next new reply's; `=:uninstruct`: the focus's. |",
   "| `:end` | End the active branch. |",
   "| `:active <node>` | Make the branch through `<node>` the active one. |",
   "| `:map` | Print the graph as text. |",

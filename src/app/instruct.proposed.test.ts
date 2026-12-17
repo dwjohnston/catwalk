@@ -49,7 +49,7 @@ test("an instruction on a node goes to the agent every time it revises that node
   const t = setup();
   await t.prompt("/catwalk on");
   await t.turn("shopping", "- [ ] sugar");
-  expect(reason(await t.prompt(":instruct a todo list: one checkbox per item"))).toContain("n1's instruction is now: a todo list");
+  expect(reason(await t.prompt("=:instruct a todo list: one checkbox per item"))).toContain("n1's instruction is now: a todo list");
 
   const { out, draft } = await t.turn("= add eggs", "- [ ] sugar\n- [ ] eggs");
   expect(draft).toContain("a todo list: one checkbox per item");
@@ -74,8 +74,8 @@ test(":instruct with no text shows it, :uninstruct clears it, and :map marks it"
   expect(reason(await t.prompt(":instruct n1"))).toContain("n1's instruction: a mermaid diagram");
   expect(reason(await t.prompt(":map"))).toContain("✎ a mermaid diagram");
   expect(await t.fs.read(`${DIR}/nodes/n1.md`)).toContain("instruction: a mermaid diagram");
-  await t.prompt(":uninstruct");
-  expect(reason(await t.prompt(":instruct"))).toContain("n1 has no instruction");
+  await t.prompt("=:uninstruct");
+  expect(reason(await t.prompt("=:instruct"))).toContain("n1 has no instruction");
 });
 
 test(":instruct refuses a section, and a node that doesn't exist", async () => {
@@ -84,4 +84,63 @@ test(":instruct refuses a section, and a node that doesn't exist", async () => {
   await t.turn("plan", "## One\na\n## Two\nb");
   expect(reason(await t.prompt(":instruct n1.2 a table"))).toContain("refused");
   expect(reason(await t.prompt(":instruct n9 a table"))).toContain("there is no n9");
+});
+
+test("bare :instruct waits for the next new reply, which takes it", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.turn("shopping", "- [ ] sugar");
+  expect(reason(await t.prompt(":instruct a haiku"))).toContain("the next new reply's instruction is now: a haiku");
+  const { out, draft } = await t.turn("about sugar", "white grains");
+  expect(draft).toContain("a haiku");
+  expect(context(out)).toContain("a haiku");
+  expect(reason(await t.prompt(":instruct n2"))).toContain("n2's instruction: a haiku");
+  expect(reason(await t.prompt(":instruct n1"))).toContain("n1 has no instruction");
+  // it was used up
+  const next = await t.turn("and salt?", "salt");
+  expect(next.draft).not.toContain("a haiku");
+});
+
+test("bare :stay and :instruct together: the next reply is stayed on and instructed", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.turn("hi", "hello");
+  await t.prompt(":stay");
+  await t.prompt(":instruct a todo list");
+  await t.turn("shopping", "- [ ] sugar");
+  // the next prompt revises n2, with its instruction
+  const { draft } = await t.turn("add eggs", "- [ ] sugar\n- [ ] eggs");
+  expect(draft).toContain("Revise n2");
+  expect(draft).toContain("a todo list");
+  // while staying, bare :instruct goes to the stayed node
+  expect(reason(await t.prompt(":instruct a checklist"))).toContain("n2's instruction is now: a checklist");
+});
+
+test("=:stay and =:instruct act on the focus", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.turn("shopping", "- [ ] sugar");
+  expect(reason(await t.prompt("=:instruct a todo list"))).toContain("n1's instruction is now: a todo list");
+  expect(reason(await t.prompt("=:stay"))).toContain("staying on n1");
+  const { draft } = await t.turn("add eggs", "- [ ] sugar\n- [ ] eggs");
+  expect(draft).toContain("Revise n1");
+});
+
+test("a dropped new reply gives its :stay and :instruct back to the next one", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.turn("hi", "hello");
+  await t.prompt(":instruct a haiku");
+  await t.prompt("first try"); // the agent never writes it
+  const { draft } = await t.turn("second try", "five seven five");
+  expect(draft).toContain("a haiku");
+});
+
+test("=: only goes with the commands that read like prompts", async () => {
+  const t = setup();
+  await t.prompt("/catwalk on");
+  await t.turn("hi", "hello");
+  // not a command: it goes to the agent as a prompt
+  const { draft } = await t.turn("=:dead n1", "ok");
+  expect(draft).toContain("Write reply n2");
 });

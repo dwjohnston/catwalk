@@ -18,9 +18,12 @@
 //   (none) …   under the focus          = …      revise the focus
 //   @n4 …      under n4                 @n4= …   revise n4 (@n4.2= … revises a section)
 //   @n4        alone: only move the focus
+//
+// `:stay` and `:instruct` (and their undos) take the same targets as a prompt:
+// bare means the next new reply, `=:stay` / `=:instruct …` means the focus.
 
 export type Parsed =
-  | { kind: "command"; name: string; args: string[] }
+  | { kind: "command"; name: string; args: string[]; focus?: boolean }
   | { kind: "prompt"; op: "new" | "revise"; ref?: string; text: string };
 
 export const COMMANDS = [
@@ -28,13 +31,17 @@ export const COMMANDS = [
   "stage", "stay", "unstay", "instruct", "uninstruct", "end", "active", "map", "snapshot", "preserve", "help",
 ] as const;
 
+/** The commands that set up the next turn, so they read like prompts: `=` aims them at the focus. */
+export const NEXT_TURN_COMMANDS = ["stay", "unstay", "instruct", "uninstruct"] as const;
+
 export function parsePrompt(prompt: string): Parsed {
   const p = prompt.trim();
 
-  const cmd = /^:([a-z]+)(?=\s|$)\s*([\s\S]*)$/.exec(p);
-  if (cmd && (COMMANDS as readonly string[]).includes(cmd[1]!)) {
-    const rest = (cmd[2] ?? "").trim();
-    return { kind: "command", name: cmd[1]!, args: rest ? rest.split(/\s+/) : [] };
+  const cmd = /^(=)?:([a-z]+)(?=\s|$)\s*([\s\S]*)$/.exec(p);
+  const name = cmd?.[2] ?? "";
+  if (cmd && ((cmd[1] ? NEXT_TURN_COMMANDS : COMMANDS) as readonly string[]).includes(name)) {
+    const rest = (cmd[3] ?? "").trim();
+    return { kind: "command", name, args: rest ? rest.split(/\s+/) : [], ...(cmd[1] ? { focus: true } : {}) };
   }
 
   const at = /^@([nN]\d+(?:\.\d+)*)(=)?(?=\s|$)\s*([\s\S]*)$/.exec(p);
