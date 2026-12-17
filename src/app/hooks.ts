@@ -23,7 +23,7 @@
 // install everywhere. catwalk mode itself is per session: a session is off until
 // `/catwalk on` is run in it.
 import { resolve, sep } from "node:path";
-import { colourMessage } from "../domain/ansi.ts";
+import { colourMessage, injectedMessage } from "../domain/ansi.ts";
 import { runCatwalk } from "./commands.ts";
 import * as conv from "./conversation.ts";
 import { type Deps, hash } from "./deps.ts";
@@ -210,7 +210,11 @@ export function format(event: string, r: Result, host: Host): Output {
   }
   if (r.context) {
     return host === "claude"
-      ? { hookSpecificOutput: { hookEventName: event, additionalContext: r.context } }
+      ? {
+          // Show the user what the model is told, too.
+          systemMessage: injectedMessage(event, r.context),
+          hookSpecificOutput: { hookEventName: event, additionalContext: r.context },
+        }
       : { additionalContext: r.context };
   }
   return undefined;

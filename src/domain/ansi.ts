@@ -31,3 +31,20 @@ export function colourMessage(text: string): string {
     })
     .join("\n");
 }
+
+const BOLD = "\x1b[1m";
+const DIM_MAGENTA = "\x1b[2;35m";
+
+/**
+ * Show the user context catwalk injected for the model: a bold magenta header
+ * naming the hook event, then each line of the context in light grey behind a
+ * dim magenta bar, so it reads as quoted material rather than a reply.
+ */
+export function injectedMessage(event: string, context: string): string {
+  const header = `${BOLD}${MAGENTA}catwalk ▸ added to Claude's context${RESET}${GREY} (${event})${RESET}`;
+  const body = context
+    .split("\n")
+    .map((line) => `${DIM_MAGENTA}│${RESET}${line ? ` ${GREY}${line}${RESET}` : ""}`)
+    .join("\n");
+  return `${header}\n${body}`;
+}
